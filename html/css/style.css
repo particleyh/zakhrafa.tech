@@ -785,3 +785,8 @@ h2 {
         margin-bottom: 4px;
     }
 }
+
+/* Ad slots (js/ads.js). A no-fill collapses instead of leaving a blank box. */
+.ad-wrap { max-width: 728px; margin: 24px auto; padding: 0 16px; }
+.article-content .ad-wrap { padding: 0; margin: 24px 0; }
+.ad-wrap:has(ins[data-ad-status="unfilled"]) { display: none; }
