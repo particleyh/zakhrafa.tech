@@ -18,5 +18,6 @@
   - UI should be responsive and support RTL by default.
 
 ## Deployment
-- **Web:** Nginx root is `/var/www/zakhrafa.tech/html`.
+- **Web:** Cloudflare Worker `zakhrafa-tech` (`worker.js` + static assets from `html/`), custom domains zakhrafa.tech and www.zakhrafa.tech. Deploy: `npx wrangler deploy` (account pinned in `wrangler.toml`). The old Nginx root `/var/www/zakhrafa.tech/html` no longer serves the site.
+- **Ads:** AdSense `ca-pub-6836739956383572`; verification meta + loader in every page `<head>`, slots via `html/js/ads.js` (`<div class="ad-wrap" data-ad="responsive|article">`), `html/ads.txt`.
 - **Android:** Build using `./gradlew assembleRelease`. Sign using `apksigner`.

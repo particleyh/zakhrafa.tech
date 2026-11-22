@@ -1,5 +1,6 @@
 name = "zakhrafa-tech"
 main = "worker.js"
+account_id = "db882db5e8acebf1b677e3064b877bac"
 compatibility_date = "2024-01-01"
 
 routes = [
