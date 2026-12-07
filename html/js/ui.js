@@ -55,6 +55,17 @@
             this.input.addEventListener('focus', selectSample);
             this.input.addEventListener('click', selectSample);
 
+            // Remember where the caret is, so symbols insert at that spot even
+            // after the button steals focus.
+            this._caret = null;
+            const trackCaret = () => {
+                try {
+                    if (typeof this.input.selectionStart === 'number') this._caret = this.input.selectionStart;
+                } catch (e) {}
+            };
+            ['keyup', 'mouseup', 'click', 'select', 'input', 'focus'].forEach(ev =>
+                this.input.addEventListener(ev, trackCaret));
+
             // Compact sticky input: when it pins under the menu, add .stuck so
             // the field shrinks and results get more room.
             const inputWrap = this.input.parentNode;
@@ -488,14 +499,27 @@
             item.setAttribute('aria-label', 'إضافة الرمز ' + symbol);
             item.addEventListener('click', () => {
                 // If the field still holds the sample word, replace it with the
-                // symbol (so "زخرفة" disappears and the symbol shows alone);
-                // otherwise append, so typed names can be decorated.
-                const current = this.input.value.trim();
-                const isSample = (this.sampleValues || []).indexOf(current) !== -1;
-                this.input.value = isSample ? symbol : this.input.value + symbol;
+                // symbol; otherwise insert it at the caret (where the user
+                // clicked inside the word), falling back to the end.
+                const inp = this.input;
+                const val = inp.value;
+                const isSample = (this.sampleValues || []).indexOf(val.trim()) !== -1;
+                let caret;
+                if (isSample) {
+                    inp.value = symbol;
+                    caret = symbol.length;
+                } else {
+                    let start = (typeof this._caret === 'number' && this._caret >= 0 && this._caret <= val.length)
+                        ? this._caret : val.length;
+                    let end = start;
+                    inp.value = val.slice(0, start) + symbol + val.slice(end);
+                    caret = start + symbol.length;
+                }
+                this._caret = caret;
                 item.classList.add('picked');
                 setTimeout(() => item.classList.remove('picked'), 180);
-                this.input.focus();
+                inp.focus();
+                try { inp.setSelectionRange(caret, caret); } catch (e) {}
                 if (this.generate) this.generate();
             });
             return item;
