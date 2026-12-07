@@ -54,6 +54,11 @@
             };
             this.input.addEventListener('focus', selectSample);
             this.input.addEventListener('click', selectSample);
+            this.input.addEventListener('click', () => {
+                if (!this._generated && this.input.value.trim() && typeof this.generate === 'function') {
+                    this.generate();
+                }
+            });
 
             // Compact sticky input: when it pins under the menu, add .stuck so
             // the field shrinks and results get more room.
@@ -145,6 +150,7 @@
             this.container.appendChild(list);
 
             this.generate = () => {
+                this._generated = true;
                 const text = this.input.value.trim();
                 list.innerHTML = '';
                 if (!text) {
