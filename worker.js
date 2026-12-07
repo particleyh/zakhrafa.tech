@@ -6,9 +6,9 @@ export default {
       const data = {
         version: 1,
         updated: new Date().toISOString().split('T')[0],
-        totalStyles: 164,
-        arabicCount: 56,
-        englishCount: 49,
+        totalStyles: 317,
+        arabicCount: 139,
+        englishCount: 65,
         styles: []
       };
       return new Response(JSON.stringify(data, null, 2), {
