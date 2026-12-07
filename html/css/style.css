@@ -656,7 +656,8 @@ h2 {
     border-top: 1px solid var(--border);
     padding: 18px 16px 86px;
     text-align: center;
-    color: var(--quiet);
+    /* muted (not quiet) so 13px text passes WCAG AA contrast on --bg */
+    color: var(--muted);
     font-size: 13px;
 }
 
