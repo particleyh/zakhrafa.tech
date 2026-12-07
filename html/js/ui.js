@@ -40,6 +40,20 @@
             this.status = document.getElementById(this.config.statusId);
             if (!this.input || !this.container) return;
 
+            // Tapping the sample text ("زخرفة", "Hello", "ببجي", ...) selects it,
+            // so one tap then Delete — or just typing — replaces it, instead of
+            // dropping a cursor inside the word.
+            const sampleValues = ['زخرفة', 'Hello', this.input.value.trim()];
+            const selectSample = () => {
+                if (sampleValues.indexOf(this.input.value.trim()) !== -1) {
+                    // Deferred: the browser applies its tap-to-position caret
+                    // after the click handler, which would undo select().
+                    setTimeout(() => { try { this.input.select(); } catch (e) {} }, 0);
+                }
+            };
+            this.input.addEventListener('focus', selectSample);
+            this.input.addEventListener('click', selectSample);
+
             currentFilter = 'all';
             if (this.config.filter !== 'all') currentFilter = this.config.filter;
             if (this.config.platform !== 'none') currentFilter = this.config.platform;
