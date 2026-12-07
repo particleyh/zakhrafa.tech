@@ -42,6 +42,17 @@ export default {
       return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
     }
 
-    return env.ASSETS.fetch(request);
+    const res = await env.ASSETS.fetch(request);
+    // Long-cache immutable static files. HTML/CSS/JS keep revalidating so
+    // deploys are picked up immediately; fonts and images rarely change.
+    const path = url.pathname;
+    if (path.startsWith('/fonts/') || /\.(png|ico|webp|jpe?g|svg|gif)$/i.test(path)) {
+      const headers = new Headers(res.headers);
+      headers.set('Cache-Control', path.startsWith('/fonts/')
+        ? 'public, max-age=2592000'
+        : 'public, max-age=604800');
+      return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+    }
+    return res;
   }
 };
