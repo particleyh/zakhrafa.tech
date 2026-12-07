@@ -40,14 +40,15 @@ Z.generateAll = function(text, filter, platform) {
   if (filter==='all' || filter==='english' || isPlat) {
     enMaps.forEach(function(m, i) { add(mC(text.toLowerCase(), bM(enk, m)), 'English ' + (i+1), 'english'); });
   }
-  if (filter==='complex') {
-    // "نادر" = exotic styles (rare scripts, combining marks, enclosed/math
-    // glyphs) in the input's language. Previously this branch was a copy of
-    // the English list, so it looked identical and returned nothing for Arabic.
+  if (filter==='complex' || filter==='rare-ar') {
+    // "نادر عربي" = exotic styles in the Arabic map list.
     var n = 0;
     arRare.forEach(function(i) { n++; add(mC(text, bM(ark, arMaps[i])), 'نادر عربي ' + n, 'complex'); });
-    n = 0;
-    enRare.forEach(function(i) { n++; add(mC(text.toLowerCase(), bM(enk, enMaps[i])), 'نادر English ' + n, 'complex'); });
+  }
+  if (filter==='complex' || filter==='rare-en') {
+    // "نادر إنجليزي" = exotic styles in the English map list.
+    var k = 0;
+    enRare.forEach(function(i) { k++; add(mC(text.toLowerCase(), bM(enk, enMaps[i])), 'نادر إنجليزي ' + k, 'complex'); });
   }
   var seen = {};
   return r.filter(function(item) { if (seen[item.text]) return false; seen[item.text] = true; return true; });

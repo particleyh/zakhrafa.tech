@@ -77,7 +77,8 @@
                 {id: 'all', label: 'الكل'},
                 {id: 'arabic', label: 'عربي'},
                 {id: 'english', label: 'انجليزي'},
-                {id: 'complex', label: 'نادر'}
+                {id: 'rare-ar', label: 'نادر عربي'},
+                {id: 'rare-en', label: 'نادر إنجليزي'}
             ];
             Object.keys(platformLabels).forEach(p => {
                 if (this.config.filter === p || this.config.platform === p) cats.push({id: p, label: platformLabels[p]});
@@ -89,8 +90,10 @@
                 btn.dataset.f = cat.id;
                 btn.addEventListener('click', () => {
                     currentFilter = cat.id;
-                    if (currentFilter === 'english' && (this.input.value === 'زخرفة' || !/[a-zA-Z]/.test(this.input.value))) this.input.value = 'Hello';
-                    else if (currentFilter === 'arabic' && (this.input.value === 'Hello' || /[a-zA-Z]/.test(this.input.value))) this.input.value = 'زخرفة';
+                    const wantsEnglish = currentFilter === 'english' || currentFilter === 'rare-en';
+                    const wantsArabic = currentFilter === 'arabic' || currentFilter === 'rare-ar';
+                    if (wantsEnglish && (this.input.value === 'زخرفة' || !/[a-zA-Z]/.test(this.input.value))) this.input.value = 'Hello';
+                    else if (wantsArabic && (this.input.value === 'Hello' || /[a-zA-Z]/.test(this.input.value))) this.input.value = 'زخرفة';
                     filterBar.querySelectorAll('.btn-filter').forEach(x => x.classList.remove('active'));
                     btn.classList.add('active');
                     this.generate();
