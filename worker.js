@@ -1,3 +1,79 @@
+const ROBOTS = `User-agent: *
+Allow: /
+Disallow: /upload-logo.php
+Disallow: /uploads/
+Disallow: /*.apk$
+Disallow: /*.aab$
+Disallow: /*.zip$
+
+# Training / AI crawlers (search engines such as Googlebot and Bingbot are not blocked)
+User-agent: Amazonbot
+Disallow: /
+User-agent: Applebot-Extended
+Disallow: /
+User-agent: Bytespider
+Disallow: /
+User-agent: CCBot
+Disallow: /
+User-agent: ClaudeBot
+Disallow: /
+User-agent: Diffbot
+Disallow: /
+User-agent: Google-Extended
+Disallow: /
+User-agent: GPTBot
+Disallow: /
+User-agent: omgili
+Disallow: /
+User-agent: anthropic-ai
+Disallow: /
+User-agent: Claude-Web
+Disallow: /
+User-agent: cohere-ai
+Disallow: /
+User-agent: MistralAI-Training
+Disallow: /
+User-agent: meta-externalagent
+Disallow: /
+User-agent: GoogleOther
+Disallow: /
+User-agent: Baiduspider
+Disallow: /
+User-agent: PetalBot
+Disallow: /
+User-agent: AwarioSmartBot
+User-agent: AwarioRssBot
+Disallow: /
+User-agent: Google-CloudVertexBot
+Disallow: /
+User-agent: QualifiedBot
+Disallow: /
+User-agent: Cotoyogi
+Disallow: /
+User-agent: ICC-Crawler
+Disallow: /
+User-agent: atlassian-bot
+Disallow: /
+User-agent: FishBot
+Disallow: /
+User-agent: BorderxBot
+Disallow: /
+User-agent: NavuBot
+Disallow: /
+User-agent: SemrushBot-SWA
+Disallow: /
+User-agent: WARDBot
+Disallow: /
+User-agent: magpie-crawler
+Disallow: /
+User-agent: KimiBot
+Disallow: /
+User-agent: CitibotSiteCrawler
+Disallow: /
+
+Sitemap: https://zakhrafa.tech/sitemap.xml
+`;
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -17,6 +93,15 @@ export default {
           'Access-Control-Allow-Origin': '*',
           'Cache-Control': 'public, max-age=86400'
         }
+      });
+    }
+
+    if (url.pathname === '/robots.txt') {
+      // Serve our own file so Cloudflare's managed robots.txt (Content-Signal)
+      // doesn't get prepended — that unknown directive fails Lighthouse's SEO
+      // audit even though Google ignores it.
+      return new Response(ROBOTS, {
+        headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' }
       });
     }
 
