@@ -88,6 +88,22 @@
                 btn.addEventListener('click', () => this.switchTab(btn.dataset.tab, btn));
             });
 
+            // Prefetch top-nav pages on hover/touch so navigation feels instant.
+            document.querySelectorAll('.top-nav a[href]').forEach(a => {
+                const url = a.href;
+                if (!url || url === location.href) return;
+                const prefetch = () => {
+                    if (document.querySelector('link[rel="prefetch"][href="' + url + '"]')) return;
+                    const l = document.createElement('link');
+                    l.rel = 'prefetch';
+                    l.as = 'document';
+                    l.href = url;
+                    document.head.appendChild(l);
+                };
+                a.addEventListener('mouseenter', prefetch, { once: true });
+                a.addEventListener('touchstart', prefetch, { once: true, passive: true });
+            });
+
             const startTab = this.config.tab || 'decorate';
             this.switchTab(startTab, document.querySelector(".nav-item[data-tab='" + startTab + "']"));
         },
@@ -440,24 +456,49 @@
             const grid = document.getElementById('sym-grid');
             if (!grid) return;
             grid.innerHTML = '';
-            (Z.symbolLab[cat] || []).forEach(symbol => {
-                const item = make('button', 'sym-item', symbol.replace(/\n/g, ''));
-                item.type = 'button';
-                item.setAttribute('aria-label', 'إضافة الرمز ' + item.textContent);
-                item.addEventListener('click', () => {
-                    // If the field still holds the sample word, replace it with the
-                    // symbol (so "زخرفة" disappears and the symbol shows alone);
-                    // otherwise append, so typed names can be decorated.
-                    const current = this.input.value.trim();
-                    const isSample = (this.sampleValues || []).indexOf(current) !== -1;
-                    this.input.value = isSample ? item.textContent : this.input.value + item.textContent;
-                    item.classList.add('picked');
-                    setTimeout(() => item.classList.remove('picked'), 180);
-                    this.input.focus();
-                    if (this.generate) this.generate();
-                });
-                grid.appendChild(item);
+            const all = this.symbolsFor(cat);
+            this._symToken = (this._symToken || 0) + 1;
+            const token = this._symToken;
+            let i = 0;
+            // Render in batches so opening رموز never blocks the main thread.
+            const more = () => {
+                if (token !== this._symToken || !grid.isConnected) return;
+                const frag = document.createDocumentFragment();
+                for (let n = 0; n < 60 && i < all.length; n++, i++) frag.appendChild(this.symbolItem(all[i]));
+                grid.appendChild(frag);
+                if (i < all.length) setTimeout(more, 0);
+            };
+            more();
+        },
+
+        symbolsFor: function(cat) {
+            this._symCache = this._symCache || {};
+            if (!this._symCache[cat]) {
+                const seen = new Set();
+                this._symCache[cat] = (Z.symbolLab[cat] || [])
+                    .map(s => s.replace(/\n/g, ''))
+                    .filter(s => s && !seen.has(s) && (seen.add(s), true));
+            }
+            return this._symCache[cat];
+        },
+
+        symbolItem: function(symbol) {
+            const item = make('button', 'sym-item', symbol);
+            item.type = 'button';
+            item.setAttribute('aria-label', 'إضافة الرمز ' + symbol);
+            item.addEventListener('click', () => {
+                // If the field still holds the sample word, replace it with the
+                // symbol (so "زخرفة" disappears and the symbol shows alone);
+                // otherwise append, so typed names can be decorated.
+                const current = this.input.value.trim();
+                const isSample = (this.sampleValues || []).indexOf(current) !== -1;
+                this.input.value = isSample ? symbol : this.input.value + symbol;
+                item.classList.add('picked');
+                setTimeout(() => item.classList.remove('picked'), 180);
+                this.input.focus();
+                if (this.generate) this.generate();
             });
+            return item;
         },
 
         renderFavorites: function() {

@@ -53,6 +53,13 @@ export default {
         : 'public, max-age=604800');
       return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
     }
+    // CSS/JS: serve from cache instantly and revalidate in the background, so
+    // page-to-page navigation doesn't pay a round-trip for every asset.
+    if (path.startsWith('/css/') || path.startsWith('/js/')) {
+      const headers = new Headers(res.headers);
+      headers.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=86400');
+      return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+    }
     return res;
   }
 };
