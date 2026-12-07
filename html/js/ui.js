@@ -284,8 +284,7 @@
                 if (cur.length > prev.length) {
                     const start = Math.max(0, field.selectionStart - (cur.length - prev.length));
                     const inserted = cur.slice(start, field.selectionStart);
-                    let mapped = '';
-                    for (const ch of inserted) mapped += (mapObj[ch] || mapObj[ch.toLowerCase()] || ch);
+                    const mapped = applyMap(inserted);
                     if (mapped !== inserted) {
                         field.value = cur.slice(0, start) + mapped + cur.slice(field.selectionStart);
                         const pos = start + mapped.length;
@@ -294,18 +293,50 @@
                 }
                 prev = field.value;
             });
-            field.addEventListener('compositionend', () => { prev = field.value; });
+            const applyMap = (str) => {
+                if (!mapObj) return str;
+                let out = '';
+                for (const ch of str) out += (mapObj[ch] || mapObj[ch.toLowerCase()] || ch);
+                return out;
+            };
+            field.addEventListener('compositionend', () => {
+                // IME commits can bypass the per-keystroke mapping — map the whole
+                // field (idempotent for characters that are already decorated).
+                if (mapObj) {
+                    const mapped = applyMap(field.value);
+                    if (mapped !== field.value) {
+                        field.value = mapped;
+                        const end = field.value.length;
+                        try { field.setSelectionRange(end, end); } catch (e) {}
+                    }
+                }
+                prev = field.value;
+            });
             field.addEventListener('keydown', (e) => {
                 // Enter copies instead of inserting a newline.
                 if (e.key === 'Enter') { e.preventDefault(); this.copy(field.value, copyBtn); }
             });
             const actions = make('div', 'edit-actions');
+            const applyBtn = make('button', 'btn-copy edit-apply', 'تطبيق الزخرفة');
+            applyBtn.type = 'button';
+            if (!mapObj) applyBtn.style.display = 'none';
+            applyBtn.addEventListener('click', () => {
+                if (!mapObj) return;
+                field.value = applyMap(field.value);
+                prev = field.value;
+                const end = field.value.length;
+                try { field.focus(); field.setSelectionRange(end, end); } catch (e) {}
+                applyBtn.textContent = '✓ تم التطبيق';
+                setTimeout(() => { applyBtn.textContent = 'تطبيق الزخرفة'; }, 1200);
+            });
+            const row = make('div', 'edit-actions-row');
             const copyBtn = make('button', 'btn-copy', 'نسخ');
             copyBtn.type = 'button';
             copyBtn.addEventListener('click', () => this.copy(field.value, copyBtn));
             const cancelBtn = make('button', 'btn-filter edit-cancel', 'إلغاء');
             cancelBtn.type = 'button';
-            actions.append(copyBtn, cancelBtn);
+            row.append(copyBtn, cancelBtn);
+            actions.append(applyBtn, row);
             card.append(title, field, actions);
             overlay.appendChild(card);
 

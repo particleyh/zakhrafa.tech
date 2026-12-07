@@ -494,14 +494,28 @@ input:focus {
 
 .edit-actions {
     display: flex;
+    flex-direction: column;
     gap: 8px;
     margin-top: 12px;
 }
 
-.edit-actions .btn-copy,
-.edit-actions .btn-filter {
+.edit-actions-row {
+    display: flex;
+    gap: 8px;
+}
+
+.edit-actions-row > * {
     flex: 1;
     min-height: 44px;
+}
+
+.edit-actions .edit-apply {
+    min-height: 46px;
+    background: var(--accent);
+}
+
+.edit-actions .edit-apply:hover {
+    background: #6b2fd6;
 }
 
 .empty {
