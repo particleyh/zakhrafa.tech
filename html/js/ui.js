@@ -6,6 +6,7 @@
     if (!Z) return;
 
     let currentTab = 'decorate';
+    let firstDecorate = true;
     let currentFilter = 'all';
 
     const platformLabels = {
@@ -182,7 +183,14 @@
                 clearTimeout(this._t);
                 this._t = setTimeout(this.generate, 90);
             };
-            this.generate();
+            if (firstDecorate) {
+                // First paint: rendering ~190 cards here was the big mobile CLS.
+                // Show the prompt; results render as soon as the user types.
+                firstDecorate = false;
+                list.appendChild(this.emptyState(this.config.emptyIcon, this.config.emptyText));
+            } else {
+                this.generate();
+            }
         },
 
         resultCard: function(res) {
@@ -193,7 +201,7 @@
             const edit = make('button', 'fav-icon edit-icon', '✎');
             edit.type = 'button';
             edit.setAttribute('aria-label', 'تعديل هذه الزخرفة');
-            edit.addEventListener('click', () => this.editResult(res.text));
+            edit.addEventListener('click', () => this.editResult(res.text, res));
             const fav = make('button', 'fav-icon' + (this.isFavorite(res.text) ? ' active' : ''), '♥');
             fav.type = 'button';
             fav.setAttribute('aria-label', 'إضافة للمفضلة');
@@ -205,7 +213,7 @@
             const text = make('div', 'r-text' + (isArabic ? ' ar' : ''), res.text);
             text.title = 'اضغط للتعديل';
             text.style.cursor = 'pointer';
-            text.addEventListener('click', () => this.editResult(res.text));
+            text.addEventListener('click', () => this.editResult(res.text, res));
             const copy = make('button', 'btn-copy', 'نسخ');
             copy.type = 'button';
             copy.addEventListener('click', () => this.copy(res.text, copy));
@@ -215,7 +223,7 @@
         },
 
         // Edit one decoration without touching the base word or the other cards.
-        editResult: function(value) {
+        editResult: function(value, res) {
             if (document.getElementById('z-edit-overlay')) return;
             const overlay = make('div', 'edit-overlay');
             overlay.id = 'z-edit-overlay';
@@ -227,6 +235,28 @@
             field.dir = 'auto';
             field.rows = 2;
             field.spellcheck = false;
+            // Typed letters get the same decoration as the result being edited.
+            const mapObj = (res && res.map && window.Zakhrafa && Zakhrafa.decodeMap)
+                ? Zakhrafa.decodeMap(res.map, res.category === 'english' ? 'en' : 'ar')
+                : null;
+            let prev = field.value;
+            field.addEventListener('input', (ev) => {
+                if (ev.isComposing || !mapObj) { prev = field.value; return; }
+                const cur = field.value;
+                if (cur.length > prev.length) {
+                    const start = Math.max(0, field.selectionStart - (cur.length - prev.length));
+                    const inserted = cur.slice(start, field.selectionStart);
+                    let mapped = '';
+                    for (const ch of inserted) mapped += (mapObj[ch] || mapObj[ch.toLowerCase()] || ch);
+                    if (mapped !== inserted) {
+                        field.value = cur.slice(0, start) + mapped + cur.slice(field.selectionStart);
+                        const pos = start + mapped.length;
+                        try { field.setSelectionRange(pos, pos); } catch (e2) {}
+                    }
+                }
+                prev = field.value;
+            });
+            field.addEventListener('compositionend', () => { prev = field.value; });
             field.addEventListener('keydown', (e) => {
                 // Enter copies instead of inserting a newline.
                 if (e.key === 'Enter') { e.preventDefault(); this.copy(field.value, copyBtn); }

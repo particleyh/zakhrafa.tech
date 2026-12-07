@@ -40,21 +40,21 @@ enMaps.forEach(function(m, i) { if (isRareMap(m)) enRare.push(i); });
 Z.generateAll = function(text, filter, platform) {
   var r = [];
   filter = filter || 'all'; platform = platform || 'none';
-  function add(t, n, c) { if (t && t !== text) r.push({text:t, style:n, category:c}); }
+  function add(t, n, c, mp) { if (t && t !== text) r.push({text:t, style:n, category:c, map:mp}); }
   var isPlat = ['pubg', 'freefire', 'tiktok', 'instagram', 'facebook'].indexOf(filter) !== -1;
   if (filter==='all' || filter==='arabic' || isPlat) {
-    arMaps.forEach(function(m, i) { add(mC(text, bM(ark, m)), 'عربي ' + (i+1), 'arabic'); });
+    arMaps.forEach(function(m, i) { add(mC(text, bM(ark, m)), 'عربي ' + (i+1), 'arabic', m); });
   }
   if (filter==='all' || filter==='english' || isPlat) {
-    enMaps.forEach(function(m, i) { add(mC(text.toLowerCase(), bM(enk, m)), 'English ' + (i+1), 'english'); });
+    enMaps.forEach(function(m, i) { add(mC(text.toLowerCase(), bM(enk, m)), 'English ' + (i+1), 'english', m); });
   }
   if (filter==='complex' || filter==='rare-ar') {
     var n = 0;
-    arRare.forEach(function(i) { n++; add(mC(text, bM(ark, arMaps[i])), 'نادر عربي ' + n, 'complex'); });
+    arRare.forEach(function(i) { n++; add(mC(text, bM(ark, arMaps[i])), 'نادر عربي ' + n, 'complex', arMaps[i]); });
   }
   if (filter==='complex' || filter==='rare-en') {
     var k = 0;
-    enRare.forEach(function(i) { k++; add(mC(text.toLowerCase(), bM(enk, enMaps[i])), 'نادر إنجليزي ' + k, 'complex'); });
+    enRare.forEach(function(i) { k++; add(mC(text.toLowerCase(), bM(enk, enMaps[i])), 'نادر إنجليزي ' + k, 'complex', enMaps[i]); });
   }
   // Frames wrap the whole text and work for any language.
   if (filter==='all' || filter==='arabic' || filter==='english' || isPlat) {
@@ -71,5 +71,6 @@ Z.generateAll = function(text, filter, platform) {
   var seen = {};
   return r.filter(function(item) { if (seen[item.text]) return false; seen[item.text] = true; return true; });
 };
+Z.decodeMap = function(str, lang) { return bM(lang === 'en' ? enk : ark, str); };
 Z.countStyles = function() { return arMaps.length + enMaps.length + sideFrames.length + complexStyles.length; };
 return Z; })();

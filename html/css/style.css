@@ -254,28 +254,15 @@ h1 {
     box-shadow: 0 8px 18px rgba(17, 24, 39, .07);
 }
 
+/* Reserve the empty-state height so the JS-inserted prompt can't shift the page. */
+#results { min-height: 240px; }
+
 .input-wrap.stuck input {
     min-height: 42px;
     padding: 8px 12px;
     font-size: 16px;
 }
 
-/* Reserved, scrollable results area: JS-inserted results (up to ~190 cards)
-   never shift the page, so mobile CLS stays at zero. The filter row stays
-   pinned inside the box while scrolling the list. */
-#results {
-    height: min(62vh, 560px);
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: thin;
-}
-
-#results .filter-row {
-    position: sticky;
-    top: 0;
-    background: var(--surface);
-    z-index: 3;
-}
 
 input {
     display: block;
