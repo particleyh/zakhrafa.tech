@@ -203,11 +203,16 @@
             overlay.id = 'z-edit-overlay';
             const card = make('div', 'edit-card');
             const title = make('div', 'edit-title', 'عدّل الزخرفة كما تريد ثم انسخها');
-            const field = document.createElement('input');
-            field.type = 'text';
+            const field = document.createElement('textarea');
             field.className = 'edit-input';
             field.value = value;
             field.dir = 'auto';
+            field.rows = 2;
+            field.spellcheck = false;
+            field.addEventListener('keydown', (e) => {
+                // Enter copies instead of inserting a newline.
+                if (e.key === 'Enter') { e.preventDefault(); this.copy(field.value, copyBtn); }
+            });
             const actions = make('div', 'edit-actions');
             const copyBtn = make('button', 'btn-copy', 'نسخ');
             copyBtn.type = 'button';
@@ -229,7 +234,15 @@
             document.addEventListener('keydown', onKey);
             document.body.style.overflow = 'hidden';
             document.body.appendChild(overlay);
-            setTimeout(() => { try { field.focus(); field.select(); } catch (e) {} }, 60);
+            // Caret at the end, never select-all: selecting made the first typed
+            // letter wipe the whole decoration (looked like it "became normal text").
+            setTimeout(() => {
+                try {
+                    field.focus();
+                    const end = field.value.length;
+                    field.setSelectionRange(end, end);
+                } catch (e) {}
+            }, 60);
         },
 
         emptyState: function(icon, message) {
