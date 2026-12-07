@@ -717,7 +717,18 @@ h2 {
     }
 
     .tool-hero {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
         gap: 12px;
+    }
+
+    /* Phones: put the decoration tool first so the text input is immediately
+       visible. The hero copy is NOT hidden or removed — it stays fully visible
+       right below the results, and the DOM order is untouched, so crawlers
+       (mobile-first indexing) see the identical page. */
+    .tool-panel {
+        order: -1;
     }
 
     .hero-copy,
