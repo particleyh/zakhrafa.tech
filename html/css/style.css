@@ -48,9 +48,6 @@ button {
 .site-header {
     background: rgba(255, 255, 255, .92);
     border-bottom: 1px solid var(--border);
-    position: sticky;
-    top: 0;
-    z-index: 20;
     backdrop-filter: blur(14px);
 }
 
@@ -155,7 +152,7 @@ button {
 .hero-copy {
     padding: 24px;
     position: sticky;
-    top: 118px;
+    top: 60px;
 }
 
 .eyebrow {
