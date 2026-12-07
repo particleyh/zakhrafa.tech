@@ -97,6 +97,7 @@
             document.querySelectorAll('.nav-item').forEach(x => x.classList.remove('active'));
             if (btn) btn.classList.add('active');
             if (this._rest) { clearTimeout(this._rest); this._rest = null; }
+            this.cancelLazyAppend();
             // On the very first paint keep the server-rendered results markup.
             const keepPre = firstDecorate && tab === 'decorate' && !!this.container.querySelector('.r-card');
             if (!keepPre) this.container.innerHTML = '';
@@ -155,6 +156,7 @@
             }
 
             this.generate = () => {
+                this.cancelLazyAppend();
                 const text = this.input.value.trim();
                 list.innerHTML = '';
                 if (!text) {
@@ -194,6 +196,7 @@
                 this._t = setTimeout(this.generate, 90);
             };
             if (firstDecorate && list.querySelector('.r-card')) {
+                const preCount = list.querySelectorAll('.r-card').length;
                 // Results are pre-rendered in the HTML: bind them instead of
                 // re-rendering, so the first paint already shows everything.
                 Array.prototype.forEach.call(list.querySelectorAll('.r-card'), (card) => {
@@ -209,6 +212,7 @@
                         map: (Z.mapFor ? Z.mapFor(cat, idx) : null)
                     });
                 });
+                this.armLazyAppend(list, preCount);
             } else {
                 this.generate();
             }
@@ -239,6 +243,46 @@
             card.append(head, text, copy);
             this.bindCard(card, res);
             return card;
+        },
+
+        // The rest of the pre-rendered list streams in once the user scrolls
+        // near its end (user-initiated, so it doesn't count as layout shift).
+        armLazyAppend: function(list, start) {
+            if (!start) return;
+            const onScroll = () => {
+                if (!list.isConnected) { this.cancelLazyAppend(); return; }
+                const rect = list.getBoundingClientRect();
+                if (rect.bottom - window.innerHeight < 800) {
+                    this.cancelLazyAppend();
+                    this.appendRest(list, start);
+                }
+            };
+            window.addEventListener('scroll', onScroll, { passive: true });
+            window.addEventListener('resize', onScroll, { passive: true });
+            this._lazy = { onScroll: onScroll };
+        },
+
+        cancelLazyAppend: function() {
+            if (!this._lazy) return;
+            window.removeEventListener('scroll', this._lazy.onScroll);
+            window.removeEventListener('resize', this._lazy.onScroll);
+            this._lazy = null;
+        },
+
+        appendRest: function(list, start) {
+            const text = this.input.value.trim();
+            if (!text) return;
+            const results = Z.generateAll(text, currentFilter, this.config.platform);
+            let i = start;
+            const more = () => {
+                this._rest = null;
+                if (!list.isConnected) return;
+                const f = document.createDocumentFragment();
+                for (let n = 0; n < 40 && i < results.length; n++, i++) f.appendChild(this.resultCard(results[i]));
+                list.appendChild(f);
+                if (i < results.length) this._rest = setTimeout(more, 30);
+            };
+            more();
         },
 
         // Wires a card (fresh or pre-rendered) to copy / edit / favorite.

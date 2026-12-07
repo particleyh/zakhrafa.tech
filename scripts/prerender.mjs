@@ -47,6 +47,25 @@ function filterBarHtml(currentFilter, config) {
   ).join('') + '</div>';
 }
 
+
+// Replaces the whole <div id="results"> ... </div> block (balanced divs).
+function replaceResultsBlock(html, inner) {
+  const marker = '<div id="results">';
+  const start = html.indexOf(marker);
+  if (start < 0) return null;
+  let i = start + marker.length;
+  let depth = 1;
+  while (i < html.length && depth > 0) {
+    const open = html.indexOf('<div', i);
+    const close = html.indexOf('</div>', i);
+    if (close < 0) return null;
+    if (open >= 0 && open < close) { depth++; i = open + 4; }
+    else { depth--; i = close + 6; }
+  }
+  if (depth !== 0) return null;
+  return html.slice(0, start) + marker + inner + '</div>' + html.slice(i);
+}
+
 const pages = [];
 for (const dir of ['.', 'arabic', 'english', 'pubg', 'freefire', 'tiktok', 'instagram', 'facebook']) {
   pages.push(path.join(ROOT, 'html', dir, 'index.html'));
@@ -56,7 +75,7 @@ let done = 0;
 for (const file of pages) {
   if (!fs.existsSync(file)) continue;
   let html = fs.readFileSync(file, 'utf8');
-  if (!html.includes('<div id="results"></div>')) { console.log('skip (no empty results):', path.relative(ROOT, file)); continue; }
+  if (!html.includes('<div id="results">')) { console.log('skip (no results slot):', path.relative(ROOT, file)); continue; }
 
   const sample = (html.match(/id="inp"[^>]*value="([^"]*)"/) || [])[1];
   const initArg = (html.match(/ZakhrafaUI\.init\((\{[^)]*\})\)/) || [])[1] || '{}';
@@ -68,10 +87,13 @@ for (const file of pages) {
   if (config.filter && config.filter !== 'all') currentFilter = config.filter;
   if (config.platform && config.platform !== 'none') currentFilter = config.platform;
 
-  const results = Z.generateAll(sample, currentFilter, config.platform || 'none');
-  const block = '<div id="results">' + filterBarHtml(currentFilter, config) +
-    '<div class="results" id="decorate-list">' + results.map(cardHtml).join('') + '</div></div>';
-  html = html.replace('<div id="results"></div>', block);
+  // Only the first screens are baked in; the rest stream in on first scroll
+  // (user-initiated, so it never counts as layout shift).
+  const all = Z.generateAll(sample, currentFilter, config.platform || 'none');
+  const results = all.slice(0, 60);
+  const inner = '<!--pre-->' + filterBarHtml(currentFilter, config) +
+    '<div class="results" id="decorate-list">' + results.map(cardHtml).join('') + '</div><!--/pre-->';
+  html = replaceResultsBlock(html, inner) || html;
   fs.writeFileSync(file, html);
   console.log('prerendered', path.relative(ROOT, file), '-', results.length, 'results');
   done++;
