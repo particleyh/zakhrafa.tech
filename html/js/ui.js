@@ -95,6 +95,7 @@
             currentTab = tab;
             document.querySelectorAll('.nav-item').forEach(x => x.classList.remove('active'));
             if (btn) btn.classList.add('active');
+            if (this._rest) { clearTimeout(this._rest); this._rest = null; }
             this.container.innerHTML = '';
             if (tab === 'decorate') this.setupDecorate();
             else if (tab === 'symbols') this.renderSymbols();
@@ -156,7 +157,24 @@
                     return;
                 }
 
-                results.forEach(res => list.appendChild(this.resultCard(res)));
+                // First screenful paints immediately; the rest stream in so LCP
+                // isn't blocked behind ~190 cards of DOM work.
+                const FIRST = 16, CHUNK = 24;
+                let i = 0;
+                const frag = document.createDocumentFragment();
+                for (; i < Math.min(FIRST, results.length); i++) frag.appendChild(this.resultCard(results[i]));
+                list.appendChild(frag);
+                if (i < results.length) {
+                    const more = () => {
+                        this._rest = null;
+                        if (!list.isConnected) return;
+                        const f = document.createDocumentFragment();
+                        for (let n = 0; n < CHUNK && i < results.length; n++, i++) f.appendChild(this.resultCard(results[i]));
+                        list.appendChild(f);
+                        if (i < results.length) this._rest = setTimeout(more, 50);
+                    };
+                    this._rest = setTimeout(more, 50);
+                }
             };
 
             this.input.oninput = () => {

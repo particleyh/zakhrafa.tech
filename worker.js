@@ -46,9 +46,9 @@ export default {
     // Long-cache immutable static files. HTML/CSS/JS keep revalidating so
     // deploys are picked up immediately; fonts and images rarely change.
     const path = url.pathname;
-    if (path.startsWith('/fonts/') || /\.(png|ico|webp|jpe?g|svg|gif)$/i.test(path)) {
+    if ((path.startsWith('/fonts/') && /\.woff2$/i.test(path)) || /\.(png|ico|webp|jpe?g|svg|gif)$/i.test(path)) {
       const headers = new Headers(res.headers);
-      headers.set('Cache-Control', path.startsWith('/fonts/')
+      headers.set('Cache-Control', path.endsWith('.woff2')
         ? 'public, max-age=2592000'
         : 'public, max-age=604800');
       return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
