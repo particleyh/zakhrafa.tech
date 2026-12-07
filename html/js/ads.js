@@ -29,7 +29,6 @@
     var wraps = Array.prototype.slice.call((root || document).querySelectorAll(".ad-wrap[data-ad]:not([data-mounted])"));
     if (!wraps.length) return;
     if (!allowed) { wraps.forEach(function (w) { w.remove(); }); return; }
-    loadScript();
     var slots = wraps.map(function (w) {
       var u = UNITS[w.getAttribute("data-ad")] || UNITS.responsive;
       var ins = document.createElement("ins");
@@ -44,11 +43,14 @@
     });
     // Lazy: request only when a slot is near the viewport and laid out (a 0px-wide
     // push is marked done by AdSense with no ad, leaving a blank box for good).
-    if (typeof IntersectionObserver === "undefined") { slots.forEach(push); return; }
+    if (typeof IntersectionObserver === "undefined") { loadScript(); slots.forEach(push); return; }
     var io = new IntersectionObserver(function (entries) {
       entries.forEach(function (e) {
         if (!e.isIntersecting || !e.target.offsetWidth) return;
         io.unobserve(e.target);
+        // Load the AdSense script only now: it used to load on page load, and
+        // Auto ads injected late ads that wrecked LCP/CLS on mobile.
+        loadScript();
         push(e.target);
       });
     }, { rootMargin: "200px" });
