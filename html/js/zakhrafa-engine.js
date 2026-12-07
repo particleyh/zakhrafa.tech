@@ -6,16 +6,48 @@ Z.symbolLab = { 'شعبية': ["«\n","»\n","༺\n","༻\n","꧁\n","꧂\n","�
 var ark='ضصثقفغعهخحجشسيبلاتنمكطئؤظذدزروة'; var enk='qwertyuiopasdfghjklzxcvbnm';
 function mC(t, m) { var r=''; for(var i=0;i<t.length;i++) r+=(m[t[i]]||t[i]); return r; }
 function bM(k,v) { var ks=k.split(''),vs=v.split('-'),m={}; for(var i=0;i<Math.min(ks.length,vs.length);i++) m[ks[i]]=vs[i]; return m; }
+// A map is "rare" when it swaps letters for genuinely exotic glyphs: combining
+// marks (zalgo), rare scripts, invisible/format characters, or mathematical
+// alphanumerics. Plain fancy alphabets (circled, Cyrillic lookalikes) stay in
+// the regular English list so "نادر" is visibly different from "انجليزي".
+function isRareMap(mapStr) {
+  for (var i = 0; i < mapStr.length; i++) {
+    var c = mapStr.charCodeAt(i);
+    if (c < 128) continue;                    // basic Latin and separators
+    if (c >= 0x0600 && c <= 0x06FF) continue; // Arabic + diacritics
+    if (c >= 0x0750 && c <= 0x077F) continue; // Arabic Supplement
+    if (c >= 0xFB50 && c <= 0xFEFF) continue; // Arabic Presentation Forms
+    if (c >= 0x0300 && c <= 0x036F) return true; // combining marks (zalgo)
+    if (c >= 0x0700 && c <= 0x08FF) return true; // Syriac/NKo/Samaritan/Mandaic/Arabic Ext
+    if (c >= 0x200B && c <= 0x200F) return true; // zero-width / format
+    if (c >= 0x2060 && c <= 0x206F) return true; // invisible operators
+    if (c >= 0xFE00 && c <= 0xFE0F) return true; // variation selectors
+    if (c >= 0x1D400 && c <= 0x1D7FF) return true; // mathematical alphanumerics
+  }
+  return false;
+}
+var arRare = [], enRare = [];
+arMaps.forEach(function(m, i) { if (isRareMap(m)) arRare.push(i); });
+enMaps.forEach(function(m, i) { if (isRareMap(m)) enRare.push(i); });
 Z.generateAll = function(text, filter, platform) {
-  var r = [], hasAr = /[\u0600-\u06FF]/.test(text), hasEn = /[a-zA-Z]/.test(text);
+  var r = [];
   filter = filter || 'all'; platform = platform || 'none';
   function add(t, n, c) { if (t && t !== text) r.push({text:t, style:n, category:c}); }
   var isPlat = ['pubg', 'freefire', 'tiktok', 'instagram', 'facebook'].includes(filter);
   if (filter==='all' || filter==='arabic' || isPlat) {
     arMaps.forEach(function(m, i) { add(mC(text, bM(ark, m)), 'عربي ' + (i+1), 'arabic'); });
   }
-  if (filter==='all' || filter==='english' || filter==='complex' || isPlat) {
+  if (filter==='all' || filter==='english' || isPlat) {
     enMaps.forEach(function(m, i) { add(mC(text.toLowerCase(), bM(enk, m)), 'English ' + (i+1), 'english'); });
+  }
+  if (filter==='complex') {
+    // "نادر" = exotic styles (rare scripts, combining marks, enclosed/math
+    // glyphs) in the input's language. Previously this branch was a copy of
+    // the English list, so it looked identical and returned nothing for Arabic.
+    var n = 0;
+    arRare.forEach(function(i) { n++; add(mC(text, bM(ark, arMaps[i])), 'نادر عربي ' + n, 'complex'); });
+    n = 0;
+    enRare.forEach(function(i) { n++; add(mC(text.toLowerCase(), bM(enk, enMaps[i])), 'نادر English ' + n, 'complex'); });
   }
   var seen = {};
   return r.filter(function(item) { if (seen[item.text]) return false; seen[item.text] = true; return true; });
