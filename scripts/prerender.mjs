@@ -1,0 +1,79 @@
+#!/usr/bin/env node
+// Bakes the initial decoration results into each tool page's HTML so the first
+// paint already shows them (no prompt, no layout shift). ui.js binds the
+// pre-rendered cards instead of re-rendering them.
+// Run after changing the engine, page copy, or default sample word.
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+
+const ROOT = path.resolve(import.meta.dirname, '..');
+const ENGINE = path.join(ROOT, 'html/js/zakhrafa-engine.js');
+
+vm.runInThisContext(fs.readFileSync(ENGINE, 'utf8'));
+const Z = globalThis.Zakhrafa;
+
+const esc = (s) => String(s)
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+const PLATFORMS = ['pubg', 'freefire', 'tiktok', 'instagram', 'facebook'];
+const PLATFORM_LABELS = { pubg: 'ببجي', freefire: 'فري فاير', tiktok: 'تيك توك', instagram: 'انستقرام', facebook: 'فيسبوك' };
+
+function cardHtml(res) {
+  const ar = /[\u0600-\u06FF]/.test(res.text);
+  return '<article class="r-card" data-cat="' + esc(res.category || '') + '" data-i="' + (res.i || 0) + '">' +
+    '<div class="r-head"><span class="r-label">' + esc(res.style) + '</span>' +
+    '<div class="r-actions">' +
+    '<button type="button" class="fav-icon edit-icon" aria-label="تعديل هذه الزخرفة">✎</button>' +
+    '<button type="button" class="fav-icon" aria-label="إضافة للمفضلة">♥</button>' +
+    '</div></div>' +
+    '<div class="r-text' + (ar ? ' ar' : '') + '">' + esc(res.text) + '</div>' +
+    '<button type="button" class="btn-copy">نسخ</button></article>';
+}
+
+function filterBarHtml(currentFilter, config) {
+  const cats = [
+    { id: 'all', label: 'الكل' },
+    { id: 'arabic', label: 'عربي' },
+    { id: 'english', label: 'انجليزي' },
+    { id: 'rare-ar', label: 'نادر عربي' },
+    { id: 'rare-en', label: 'نادر إنجليزي' }
+  ];
+  for (const p of PLATFORMS) {
+    if (config.filter === p || config.platform === p) cats.push({ id: p, label: PLATFORM_LABELS[p] });
+  }
+  return '<div class="filter-row">' + cats.map(c =>
+    '<button type="button" class="btn-filter' + (c.id === currentFilter ? ' active' : '') + '" data-f="' + c.id + '">' + c.label + '</button>'
+  ).join('') + '</div>';
+}
+
+const pages = [];
+for (const dir of ['.', 'arabic', 'english', 'pubg', 'freefire', 'tiktok', 'instagram', 'facebook']) {
+  pages.push(path.join(ROOT, 'html', dir, 'index.html'));
+}
+
+let done = 0;
+for (const file of pages) {
+  if (!fs.existsSync(file)) continue;
+  let html = fs.readFileSync(file, 'utf8');
+  if (!html.includes('<div id="results"></div>')) { console.log('skip (no empty results):', path.relative(ROOT, file)); continue; }
+
+  const sample = (html.match(/id="inp"[^>]*value="([^"]*)"/) || [])[1];
+  const initArg = (html.match(/ZakhrafaUI\.init\((\{[^)]*\})\)/) || [])[1] || '{}';
+  if (/tab\s*:\s*'symbols'/.test(initArg)) { console.log('skip (symbols tab):', path.relative(ROOT, file)); continue; }
+  if (sample === undefined) { console.log('skip (no sample):', path.relative(ROOT, file)); continue; }
+
+  const config = { filter: 'all', platform: 'none', ...vm.runInNewContext('(' + initArg + ')') };
+  let currentFilter = 'all';
+  if (config.filter && config.filter !== 'all') currentFilter = config.filter;
+  if (config.platform && config.platform !== 'none') currentFilter = config.platform;
+
+  const results = Z.generateAll(sample, currentFilter, config.platform || 'none');
+  const block = '<div id="results">' + filterBarHtml(currentFilter, config) +
+    '<div class="results" id="decorate-list">' + results.map(cardHtml).join('') + '</div></div>';
+  html = html.replace('<div id="results"></div>', block);
+  fs.writeFileSync(file, html);
+  console.log('prerendered', path.relative(ROOT, file), '-', results.length, 'results');
+  done++;
+}
+console.log('done:', done, 'pages');

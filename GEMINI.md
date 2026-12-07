@@ -1,6 +1,7 @@
 # Zakhrafa (زخرفة) - Engineering Standards
 
 ## Website (html/)
+- **Pre-rendered results:** tool pages bake their initial decoration results into the HTML (see `scripts/prerender.mjs`). Run `node scripts/prerender.mjs` after changing the engine, sample words, or filters.
 - **CSS:** Always use `/css/style.css`. Avoid inline styles.
 - **JS Engine:** Core logic lives in `/js/zakhrafa-engine.js`.
 - **UI Logic:** Common UI interactions (generate, copy, results grid) live in `/js/ui.js`.

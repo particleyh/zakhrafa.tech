@@ -254,9 +254,6 @@ h1 {
     box-shadow: 0 8px 18px rgba(17, 24, 39, .07);
 }
 
-/* Reserve the empty-state height so the JS-inserted prompt can't shift the page. */
-#results { min-height: 240px; }
-
 .input-wrap.stuck input {
     min-height: 42px;
     padding: 8px 12px;

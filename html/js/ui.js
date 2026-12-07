@@ -54,11 +54,6 @@
             };
             this.input.addEventListener('focus', selectSample);
             this.input.addEventListener('click', selectSample);
-            this.input.addEventListener('click', () => {
-                if (!this._generated && this.input.value.trim() && typeof this.generate === 'function') {
-                    this.generate();
-                }
-            });
 
             // Compact sticky input: when it pins under the menu, add .stuck so
             // the field shrinks and results get more room.
@@ -102,7 +97,9 @@
             document.querySelectorAll('.nav-item').forEach(x => x.classList.remove('active'));
             if (btn) btn.classList.add('active');
             if (this._rest) { clearTimeout(this._rest); this._rest = null; }
-            this.container.innerHTML = '';
+            // On the very first paint keep the server-rendered results markup.
+            const keepPre = firstDecorate && tab === 'decorate' && !!this.container.querySelector('.r-card');
+            if (!keepPre) this.container.innerHTML = '';
             if (tab === 'decorate') this.setupDecorate();
             else if (tab === 'symbols') this.renderSymbols();
             else if (tab === 'fav') this.renderFavorites();
@@ -143,14 +140,21 @@
                 });
                 filterBar.appendChild(btn);
             });
-            this.container.appendChild(filterBar);
+            const oldBar = this.container.querySelector('.filter-row');
+            if (oldBar) oldBar.remove();
 
-            const list = make('div', 'results');
+            let list = this.container.querySelector('.results');
+            if (!list) list = make('div', 'results');
             list.id = 'decorate-list';
-            this.container.appendChild(list);
+            if (list.parentNode === this.container) {
+                // Keep the filter bar above the (pre-rendered) list.
+                this.container.insertBefore(filterBar, list);
+            } else {
+                this.container.appendChild(filterBar);
+                this.container.appendChild(list);
+            }
 
             this.generate = () => {
-                this._generated = true;
                 const text = this.input.value.trim();
                 list.innerHTML = '';
                 if (!text) {
@@ -189,43 +193,71 @@
                 clearTimeout(this._t);
                 this._t = setTimeout(this.generate, 90);
             };
-            if (firstDecorate) {
-                // First paint: rendering ~190 cards here was the big mobile CLS.
-                // Show the prompt; results render as soon as the user types.
-                firstDecorate = false;
-                list.appendChild(this.emptyState(this.config.emptyIcon, this.config.emptyText));
+            if (firstDecorate && list.querySelector('.r-card')) {
+                // Results are pre-rendered in the HTML: bind them instead of
+                // re-rendering, so the first paint already shows everything.
+                Array.prototype.forEach.call(list.querySelectorAll('.r-card'), (card) => {
+                    const cat = card.getAttribute('data-cat') || 'arabic';
+                    const idx = parseInt(card.getAttribute('data-i') || '0', 10);
+                    const textEl = card.querySelector('.r-text');
+                    const labelEl = card.querySelector('.r-label');
+                    this.bindCard(card, {
+                        text: textEl ? textEl.textContent : '',
+                        style: labelEl ? labelEl.textContent : '',
+                        category: cat,
+                        i: idx,
+                        map: (Z.mapFor ? Z.mapFor(cat, idx) : null)
+                    });
+                });
             } else {
                 this.generate();
             }
+            firstDecorate = false;
         },
 
         resultCard: function(res) {
             const card = make('article', 'r-card');
+            card.setAttribute('data-cat', res.category || '');
+            card.setAttribute('data-i', String(res.i || 0));
             const head = make('div', 'r-head');
             const label = make('span', 'r-label', res.style);
             const actions = make('div', 'r-actions');
             const edit = make('button', 'fav-icon edit-icon', '✎');
             edit.type = 'button';
             edit.setAttribute('aria-label', 'تعديل هذه الزخرفة');
-            edit.addEventListener('click', () => this.editResult(res.text, res));
             const fav = make('button', 'fav-icon' + (this.isFavorite(res.text) ? ' active' : ''), '♥');
             fav.type = 'button';
             fav.setAttribute('aria-label', 'إضافة للمفضلة');
-            fav.addEventListener('click', () => this.toggleFav(res.text, fav));
             actions.append(edit, fav);
             head.append(label, actions);
 
             const isArabic = /[\u0600-\u06FF]/.test(res.text);
             const text = make('div', 'r-text' + (isArabic ? ' ar' : ''), res.text);
-            text.title = 'اضغط للتعديل';
-            text.style.cursor = 'pointer';
-            text.addEventListener('click', () => this.editResult(res.text, res));
             const copy = make('button', 'btn-copy', 'نسخ');
             copy.type = 'button';
-            copy.addEventListener('click', () => this.copy(res.text, copy));
 
             card.append(head, text, copy);
+            this.bindCard(card, res);
             return card;
+        },
+
+        // Wires a card (fresh or pre-rendered) to copy / edit / favorite.
+        bindCard: function(card, res) {
+            const textEl = card.querySelector('.r-text');
+            const copy = card.querySelector('.btn-copy');
+            const edit = card.querySelector('.edit-icon');
+            const fav = card.querySelector('.r-actions .fav-icon:not(.edit-icon)');
+            if (copy) copy.addEventListener('click', () => this.copy(res.text, copy));
+            if (edit) edit.addEventListener('click', () => this.editResult(res.text, res));
+            if (textEl) {
+                textEl.title = 'اضغط للتعديل';
+                textEl.style.cursor = 'pointer';
+                textEl.addEventListener('click', () => this.editResult(res.text, res));
+            }
+            if (fav) {
+                if (this.isFavorite(res.text)) fav.classList.add('active');
+                fav.addEventListener('click', () => this.toggleFav(res.text, fav));
+            }
         },
 
         // Edit one decoration without touching the base word or the other cards.
