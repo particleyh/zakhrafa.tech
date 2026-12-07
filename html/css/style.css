@@ -740,12 +740,48 @@ h2 {
         padding-right: 14px;
     }
 
+    /* Phones: the hero copy used to fill half the screen before the tool.
+       Nothing is removed from the DOM or hidden (SEO stays identical) — the
+       copy is only compacted so the text input is visible on the first screen. */
+    .hero-copy {
+        padding-top: 14px;
+        padding-bottom: 14px;
+    }
+
+    .eyebrow {
+        font-size: 11px;
+        margin-bottom: 4px;
+    }
+
     h1 {
-        font-size: 22px;
+        font-size: 18px;
+        line-height: 1.4;
+        margin-bottom: 6px;
     }
 
     .subtitle {
-        font-size: 14px;
+        font-size: 13px;
+        margin-bottom: 10px;
+    }
+
+    .trust-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .trust-list li {
+        gap: 6px;
+        font-size: 12px;
+        padding: 2px 10px;
+        background: var(--surface-soft);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+    }
+
+    .trust-list li::before {
+        width: 5px;
+        height: 5px;
     }
 
     input {
