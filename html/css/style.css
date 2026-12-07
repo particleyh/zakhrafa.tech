@@ -96,6 +96,10 @@ button {
     overflow-x: auto;
     white-space: nowrap;
     -webkit-overflow-scrolling: touch;
+    /* Keep the menu reachable while scrolling so users can jump between tools. */
+    position: sticky;
+    top: 0;
+    z-index: 40;
 }
 
 .top-nav .inner {

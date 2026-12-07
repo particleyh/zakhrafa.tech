@@ -43,9 +43,9 @@
             // Tapping the sample text ("زخرفة", "Hello", "ببجي", ...) selects it,
             // so one tap then Delete — or just typing — replaces it, instead of
             // dropping a cursor inside the word.
-            const sampleValues = ['زخرفة', 'Hello', this.input.value.trim()];
+            this.sampleValues = ['زخرفة', 'Hello', this.input.value.trim()];
             const selectSample = () => {
-                if (sampleValues.indexOf(this.input.value.trim()) !== -1) {
+                if (this.sampleValues.indexOf(this.input.value.trim()) !== -1) {
                     // Deferred: the browser applies its tap-to-position caret
                     // after the click handler, which would undo select().
                     setTimeout(() => { try { this.input.select(); } catch (e) {} }, 0);
@@ -83,6 +83,12 @@
             if (tab === 'decorate') this.setupDecorate();
             else if (tab === 'symbols') this.renderSymbols();
             else if (tab === 'fav') this.renderFavorites();
+            // The panel is rebuilt below the fold — bring the user back up to it
+            // instead of leaving them stranded mid-page.
+            if (window.scrollY > 0) {
+                try { window.scrollTo({ top: 0, behavior: 'smooth' }); }
+                catch (e) { window.scrollTo(0, 0); }
+            }
         },
 
         setupDecorate: function() {
@@ -204,7 +210,12 @@
                 item.type = 'button';
                 item.setAttribute('aria-label', 'إضافة الرمز ' + item.textContent);
                 item.addEventListener('click', () => {
-                    this.input.value += item.textContent;
+                    // If the field still holds the sample word, replace it with the
+                    // symbol (so "زخرفة" disappears and the symbol shows alone);
+                    // otherwise append, so typed names can be decorated.
+                    const current = this.input.value.trim();
+                    const isSample = (this.sampleValues || []).indexOf(current) !== -1;
+                    this.input.value = isSample ? item.textContent : this.input.value + item.textContent;
                     item.classList.add('picked');
                     setTimeout(() => item.classList.remove('picked'), 180);
                     this.input.focus();
