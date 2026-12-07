@@ -71,7 +71,5 @@ Z.generateAll = function(text, filter, platform) {
   var seen = {};
   return r.filter(function(item) { if (seen[item.text]) return false; seen[item.text] = true; return true; });
 };
-// One entry per list is the plain identity map (it renders nothing), so the
-// advertised count excludes it: 316 usable styles.
-Z.countStyles = function() { return arMaps.length + enMaps.length + sideFrames.length + complexStyles.length - 1; };
+Z.countStyles = function() { return arMaps.length + enMaps.length + sideFrames.length + complexStyles.length; };
 return Z; })();
