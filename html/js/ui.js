@@ -54,6 +54,22 @@
             this.input.addEventListener('focus', selectSample);
             this.input.addEventListener('click', selectSample);
 
+            // Compact sticky input: when it pins under the menu, add .stuck so
+            // the field shrinks and results get more room.
+            const inputWrap = this.input.parentNode;
+            if (inputWrap && inputWrap.classList) {
+                let raf = 0;
+                const syncStuck = () => {
+                    raf = 0;
+                    const limit = window.matchMedia('(max-width: 640px)').matches ? 41 : 45;
+                    inputWrap.classList.toggle('stuck', inputWrap.getBoundingClientRect().top <= limit + 1);
+                };
+                const onScroll = () => { if (!raf) raf = requestAnimationFrame(syncStuck); };
+                window.addEventListener('scroll', onScroll, { passive: true });
+                window.addEventListener('resize', onScroll, { passive: true });
+                syncStuck();
+            }
+
             currentFilter = 'all';
             if (this.config.filter !== 'all') currentFilter = this.config.filter;
             if (this.config.platform !== 'none') currentFilter = this.config.platform;
@@ -155,20 +171,65 @@
             const card = make('article', 'r-card');
             const head = make('div', 'r-head');
             const label = make('span', 'r-label', res.style);
+            const actions = make('div', 'r-actions');
+            const edit = make('button', 'fav-icon edit-icon', '✎');
+            edit.type = 'button';
+            edit.setAttribute('aria-label', 'تعديل هذه الزخرفة');
+            edit.addEventListener('click', () => this.editResult(res.text));
             const fav = make('button', 'fav-icon' + (this.isFavorite(res.text) ? ' active' : ''), '♥');
             fav.type = 'button';
             fav.setAttribute('aria-label', 'إضافة للمفضلة');
             fav.addEventListener('click', () => this.toggleFav(res.text, fav));
-            head.append(label, fav);
+            actions.append(edit, fav);
+            head.append(label, actions);
 
             const isArabic = /[\u0600-\u06FF]/.test(res.text);
             const text = make('div', 'r-text' + (isArabic ? ' ar' : ''), res.text);
+            text.title = 'اضغط للتعديل';
+            text.style.cursor = 'pointer';
+            text.addEventListener('click', () => this.editResult(res.text));
             const copy = make('button', 'btn-copy', 'نسخ');
             copy.type = 'button';
             copy.addEventListener('click', () => this.copy(res.text, copy));
 
             card.append(head, text, copy);
             return card;
+        },
+
+        // Edit one decoration without touching the base word or the other cards.
+        editResult: function(value) {
+            if (document.getElementById('z-edit-overlay')) return;
+            const overlay = make('div', 'edit-overlay');
+            overlay.id = 'z-edit-overlay';
+            const card = make('div', 'edit-card');
+            const title = make('div', 'edit-title', 'عدّل الزخرفة كما تريد ثم انسخها');
+            const field = document.createElement('input');
+            field.type = 'text';
+            field.className = 'edit-input';
+            field.value = value;
+            field.dir = 'auto';
+            const actions = make('div', 'edit-actions');
+            const copyBtn = make('button', 'btn-copy', 'نسخ');
+            copyBtn.type = 'button';
+            copyBtn.addEventListener('click', () => this.copy(field.value, copyBtn));
+            const cancelBtn = make('button', 'btn-filter edit-cancel', 'إلغاء');
+            cancelBtn.type = 'button';
+            actions.append(copyBtn, cancelBtn);
+            card.append(title, field, actions);
+            overlay.appendChild(card);
+
+            const onKey = (e) => { if (e.key === 'Escape') close(); };
+            function close() {
+                document.removeEventListener('keydown', onKey);
+                document.body.style.overflow = '';
+                overlay.remove();
+            }
+            cancelBtn.addEventListener('click', close);
+            overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+            document.addEventListener('keydown', onKey);
+            document.body.style.overflow = 'hidden';
+            document.body.appendChild(overlay);
+            setTimeout(() => { try { field.focus(); field.select(); } catch (e) {} }, 60);
         },
 
         emptyState: function(icon, message) {
