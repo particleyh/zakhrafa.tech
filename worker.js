@@ -53,11 +53,11 @@ export default {
         : 'public, max-age=604800');
       return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
     }
-    // CSS/JS: serve from cache instantly and revalidate in the background, so
-    // page-to-page navigation doesn't pay a round-trip for every asset.
+    // CSS/JS URLs are content-hashed by scripts/build.mjs, so they can be cached
+    // forever; a deploy changes the hash and the new HTML points at a new URL.
     if (path.startsWith('/css/') || path.startsWith('/js/')) {
       const headers = new Headers(res.headers);
-      headers.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=86400');
+      headers.set('Cache-Control', 'public, max-age=31536000, immutable');
       return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
     }
     return res;

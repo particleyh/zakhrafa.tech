@@ -28,7 +28,956 @@
   <meta name="twitter:description" content="رموز زخرفة نادرة للاسماء والحروف ضمن موقع زخرفة مزخرف اسماء وحروف عربي انجليزي.">
   <meta name="twitter:image" content="https://zakhrafa.tech/og-image.png">
   <meta name="twitter:image:alt" content="زخرفة مزخرف اسماء وحروف عربي انجليزي جاهزة للنسخ">
-  <link rel="stylesheet" href="/css/style.css">
+  <style id="site-css">
+:root {
+    --bg: #f5f7fb;
+    --surface: #ffffff;
+    --surface-soft: #f8fafc;
+    --border: #dde3ea;
+    --text: #111827;
+    --muted: #5f6b7a;
+    --quiet: #8a96a6;
+    --primary: #136f63;
+    --primary-dark: #0e5b52;
+    --accent: #7c3aed;
+    --accent-soft: #f1ecff;
+    --success: #15803d;
+    --danger: #dc2626;
+    --shadow: 0 18px 50px rgba(17, 24, 39, .08);
+    --radius: 8px;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans Arabic", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.75;
+    font-size: 16px;
+    padding-bottom: 74px;
+}
+
+button,
+input {
+    font: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+.site-header {
+    background: rgba(255, 255, 255, .92);
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(14px);
+}
+
+.hdr {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--text);
+    text-decoration: none;
+    font-weight: 800;
+}
+
+.site-logo {
+    width: 42px;
+    height: 42px;
+    object-fit: contain;
+}
+
+.style-count {
+    border: 1px solid var(--border);
+    background: var(--surface-soft);
+    color: var(--primary-dark);
+    border-radius: 999px;
+    padding: 5px 12px;
+    font-size: 13px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.top-nav {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    white-space: nowrap;
+    -webkit-overflow-scrolling: touch;
+    /* Keep the menu reachable while scrolling so users can jump between tools. */
+    position: sticky;
+    top: 0;
+    z-index: 40;
+}
+
+.top-nav .inner {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 0 10px;
+    display: flex;
+    gap: 4px;
+}
+
+.top-nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 12px;
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 800;
+    border-bottom: 2px solid transparent;
+}
+
+.top-nav a:hover,
+.top-nav a.active,
+.top-nav a[aria-current="page"] {
+    color: var(--primary-dark);
+    border-bottom-color: var(--primary);
+}
+
+.main {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 24px 16px 34px;
+}
+
+.tool-hero {
+    display: grid;
+    grid-template-columns: minmax(260px, 360px) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+}
+
+.hero-copy,
+.tool-panel,
+.seo-section,
+.download-hero {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+}
+
+.hero-copy {
+    padding: 24px;
+    position: sticky;
+    top: 60px;
+}
+
+.eyebrow {
+    color: var(--primary-dark);
+    font-size: 13px;
+    font-weight: 800;
+    margin-bottom: 8px;
+}
+
+h1 {
+    color: var(--text);
+    font-size: 30px;
+    line-height: 1.35;
+    font-weight: 800;
+    margin-bottom: 10px;
+    letter-spacing: 0;
+}
+
+.subtitle {
+    color: var(--muted);
+    font-size: 15px;
+    margin-bottom: 18px;
+}
+
+.trust-list {
+    list-style: none;
+    display: grid;
+    gap: 8px;
+}
+
+.trust-list li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.trust-list li::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--primary);
+    flex: 0 0 auto;
+}
+
+.tool-panel {
+    padding: 18px;
+    min-height: 620px;
+}
+
+.input-label {
+    display: block;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 800;
+    margin-bottom: 8px;
+}
+
+.input-wrap {
+    margin-bottom: 14px;
+    /* Sticks under the menu while scrolling results; shrinks via .stuck. */
+    position: sticky;
+    top: 45px;
+    z-index: 6;
+    background: var(--surface);
+    padding: 6px 0 4px;
+}
+
+.input-wrap.stuck {
+    box-shadow: 0 8px 18px rgba(17, 24, 39, .07);
+}
+
+.input-wrap.stuck input {
+    min-height: 42px;
+    padding: 8px 12px;
+    font-size: 16px;
+}
+
+
+input {
+    display: block;
+    width: 100%;
+    min-height: 58px;
+    padding: 14px 16px;
+    border-radius: var(--radius);
+    border: 2px solid var(--border);
+    background: var(--surface-soft);
+    color: var(--text);
+    font-size: 22px;
+    font-weight: 800;
+    text-align: center;
+    transition: border-color .16s, box-shadow .16s, background .16s;
+}
+
+input:focus {
+    outline: none;
+    border-color: var(--primary);
+    background: var(--surface);
+    box-shadow: 0 0 0 4px rgba(19, 111, 99, .14);
+}
+
+::placeholder {
+    color: var(--quiet);
+    font-weight: 700;
+}
+
+.filter-row {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 2px 0 14px;
+    scrollbar-width: none;
+}
+
+.filter-row::-webkit-scrollbar,
+.sym-tabs::-webkit-scrollbar {
+    display: none;
+}
+
+.btn-filter,
+.sym-tab {
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 800;
+    white-space: nowrap;
+    transition: background .15s, color .15s, border-color .15s, transform .15s;
+}
+
+.btn-filter {
+    padding: 8px 14px;
+}
+
+.btn-filter:hover,
+.sym-tab:hover {
+    border-color: var(--primary);
+    color: var(--primary-dark);
+}
+
+.btn-filter.active,
+.sym-tab.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+}
+
+.results {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 12px;
+}
+
+.r-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px;
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+    transition: border-color .15s, box-shadow .15s, transform .15s;
+}
+
+.r-card:hover {
+    border-color: rgba(19, 111, 99, .55);
+    box-shadow: 0 10px 24px rgba(17, 24, 39, .08);
+    transform: translateY(-1px);
+}
+
+.r-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.r-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.edit-icon:hover {
+    color: var(--primary-dark);
+    border-color: rgba(19, 111, 99, .45);
+}
+
+.r-label {
+    color: var(--primary-dark);
+    font-size: 11px;
+    font-weight: 800;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.fav-icon {
+    width: 34px;
+    height: 34px;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--surface-soft);
+    color: var(--quiet);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+}
+
+.fav-icon.active {
+    color: var(--danger);
+    border-color: rgba(220, 38, 38, .22);
+    background: #fff1f2;
+}
+
+.r-text {
+    min-height: 58px;
+    padding: 12px;
+    background: var(--surface-soft);
+    border-radius: var(--radius);
+    border: 1px solid #edf1f5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    line-height: 1.45;
+    direction: ltr;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    font-size: 18px;
+    overflow-wrap: anywhere;
+}
+
+.r-text.ar {
+    direction: rtl;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, "Noto Sans Arabic", sans-serif;
+    font-size: 20px;
+}
+
+.btn-copy {
+    min-height: 44px;
+    border-radius: var(--radius);
+    border: none;
+    background: var(--primary);
+    color: #fff;
+    font-weight: 800;
+    font-size: 13px;
+    transition: background .15s, transform .15s;
+}
+
+.btn-copy:hover {
+    background: var(--primary-dark);
+}
+
+.btn-copy:active {
+    transform: translateY(1px);
+}
+
+.btn-copy.copied {
+    background: var(--success);
+}
+
+/* Edit-a-single-decoration sheet */
+.edit-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: rgba(17, 24, 39, .45);
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 12vh 16px 16px;
+}
+
+.edit-card {
+    width: 100%;
+    max-width: 460px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 16px;
+}
+
+.edit-title {
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 800;
+    text-align: center;
+    margin-bottom: 10px;
+}
+
+.edit-input {
+    display: block;
+    width: 100%;
+    min-height: 76px;
+    font-size: 20px;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, "Noto Sans Arabic", sans-serif;
+    line-height: 1.5;
+    text-align: center;
+    padding: 10px 12px;
+    border: 2px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface-soft);
+    color: var(--text);
+    resize: none;
+    overflow-wrap: anywhere;
+}
+
+.edit-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.edit-actions-row {
+    display: flex;
+    gap: 8px;
+}
+
+.edit-actions-row > * {
+    flex: 1;
+    min-height: 44px;
+}
+
+.edit-actions .edit-apply {
+    min-height: 46px;
+    background: var(--accent);
+}
+
+.edit-actions .edit-apply:hover {
+    background: #6b2fd6;
+}
+
+.empty {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 48px 16px;
+    color: var(--quiet);
+    border: 1px dashed var(--border);
+    border-radius: var(--radius);
+    background: var(--surface-soft);
+}
+
+.empty .icon {
+    font-size: 34px;
+    margin-bottom: 6px;
+}
+
+.sym-tabs {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 2px 0 14px;
+    scrollbar-width: none;
+}
+
+.sym-tab {
+    padding: 8px 16px;
+}
+
+.sym-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+    gap: 10px;
+}
+
+.sym-item {
+    min-height: 58px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 23px;
+    overflow: hidden;
+    transition: transform .12s, background .12s, border-color .12s;
+}
+
+.sym-item:hover {
+    border-color: var(--primary);
+}
+
+.sym-item:active,
+.sym-item.picked {
+    transform: scale(.96);
+    background: #e8f5f1;
+}
+
+.seo-section {
+    margin-top: 20px;
+    padding: 22px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(260px, .8fr);
+    gap: 22px;
+    box-shadow: none;
+}
+
+.seo-section.single {
+    display: block;
+}
+
+h2 {
+    font-size: 19px;
+    line-height: 1.45;
+    margin-bottom: 8px;
+    color: var(--text);
+}
+
+.seo-section p {
+    color: var(--muted);
+    font-size: 14px;
+}
+
+.related-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.related-links a {
+    color: var(--primary-dark);
+    background: #edf7f5;
+    border: 1px solid #d6ebe6;
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 13px;
+    font-weight: 800;
+    text-decoration: none;
+}
+
+.bottom-nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 66px;
+    background: rgba(255, 255, 255, .96);
+    display: flex;
+    border-top: 1px solid var(--border);
+    z-index: 30;
+    backdrop-filter: blur(14px);
+}
+
+.nav-item {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-weight: 800;
+    font-size: 12px;
+}
+
+.nav-item.active {
+    color: var(--primary-dark);
+}
+
+.nav-item .icon {
+    font-size: 20px;
+    line-height: 1;
+}
+
+.site-footer {
+    border-top: 1px solid var(--border);
+    padding: 18px 16px 86px;
+    text-align: center;
+    /* muted (not quiet) so 13px text passes WCAG AA contrast on --bg */
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.site-footer a {
+    color: var(--primary-dark);
+    text-decoration: none;
+    font-weight: 800;
+}
+
+.download-hero {
+    padding: 26px;
+}
+
+.article-page {
+    max-width: 860px;
+    margin: 0 auto;
+}
+
+.article-header {
+    box-shadow: none;
+}
+
+.article-meta {
+    color: var(--quiet);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.article-content {
+    margin-top: 14px;
+    font-size: 16px;
+    line-height: 1.95;
+}
+
+.article-content p {
+    margin-bottom: 18px;
+}
+
+.article-content h2 {
+    margin-top: 28px;
+    padding-top: 4px;
+}
+
+.article-content h3 {
+    color: var(--text);
+    font-size: 16px;
+    line-height: 1.6;
+    margin: 18px 0 4px;
+}
+
+.article-content a {
+    color: var(--primary-dark);
+    font-weight: 800;
+}
+
+.article-steps,
+.article-list {
+    color: var(--muted);
+    padding-right: 24px;
+    margin: 0 0 18px;
+}
+
+.article-steps li,
+.article-list li {
+    padding-right: 4px;
+    margin-bottom: 8px;
+}
+
+.article-callout {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    padding: 14px 16px;
+    margin: 22px 0;
+    border-right: 4px solid var(--primary);
+    background: #edf7f5;
+    color: var(--muted);
+}
+
+.article-callout strong {
+    color: var(--primary-dark);
+    white-space: nowrap;
+}
+
+.article-faq {
+    margin-bottom: 18px;
+}
+
+.article-faq p {
+    margin-bottom: 12px;
+}
+
+.article-ending {
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+    color: var(--text) !important;
+    font-weight: 700;
+}
+
+.download-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-top: 18px;
+}
+
+.download-card {
+    display: grid;
+    gap: 6px;
+    padding: 18px;
+    min-height: 116px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface-soft);
+    color: var(--text);
+    text-decoration: none;
+}
+
+.download-card span {
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 800;
+}
+
+.download-card strong {
+    color: var(--primary-dark);
+    font-size: 18px;
+}
+
+.download-card.play-card {
+    background: var(--primary);
+    border-color: var(--primary);
+}
+
+.download-card.play-card span,
+.download-card.play-card strong {
+    color: #fff;
+}
+
+@media (max-width: 940px) {
+    .tool-hero,
+    .seo-section {
+        grid-template-columns: 1fr;
+    }
+
+    .hero-copy {
+        position: static;
+        padding: 18px;
+    }
+
+    .tool-panel {
+        min-height: 0;
+    }
+
+    h1 {
+        font-size: 24px;
+    }
+}
+
+@media (max-width: 640px) {
+    body {
+        font-size: 15px;
+    }
+
+    .hdr {
+        padding: 8px 12px;
+    }
+
+    .brand span {
+        display: none;
+    }
+
+    .site-logo {
+        width: 38px;
+        height: 38px;
+    }
+
+    .top-nav a {
+        min-height: 40px;
+        padding: 0 10px;
+        font-size: 12px;
+    }
+
+    .main {
+        padding: 14px 10px 24px;
+    }
+
+    .input-wrap {
+        top: 41px;
+    }
+
+    .tool-hero {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+    }
+
+    /* Phones: put the decoration tool first so the text input is immediately
+       visible. The hero copy is NOT hidden or removed — it stays fully visible
+       right below the results, and the DOM order is untouched, so crawlers
+       (mobile-first indexing) see the identical page. */
+    .tool-panel {
+        order: -1;
+    }
+
+    .hero-copy,
+    .tool-panel,
+    .seo-section,
+    .download-hero {
+        border-radius: 0;
+        margin-left: -10px;
+        margin-right: -10px;
+        border-left: none;
+        border-right: none;
+        box-shadow: none;
+    }
+
+    .hero-copy,
+    .tool-panel,
+    .seo-section,
+    .download-hero {
+        padding-left: 14px;
+        padding-right: 14px;
+    }
+
+    /* Phones: the hero copy used to fill half the screen before the tool.
+       Nothing is removed from the DOM or hidden (SEO stays identical) — the
+       copy is only compacted so the text input is visible on the first screen. */
+    .hero-copy {
+        padding-top: 14px;
+        padding-bottom: 14px;
+    }
+
+    .eyebrow {
+        font-size: 11px;
+        margin-bottom: 4px;
+    }
+
+    h1 {
+        font-size: 18px;
+        line-height: 1.4;
+        margin-bottom: 6px;
+    }
+
+    .subtitle {
+        font-size: 13px;
+        margin-bottom: 10px;
+    }
+
+    .trust-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .trust-list li {
+        gap: 6px;
+        font-size: 12px;
+        padding: 2px 10px;
+        background: var(--surface-soft);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+    }
+
+    .trust-list li::before {
+        width: 5px;
+        height: 5px;
+    }
+
+    input {
+        min-height: 54px;
+        font-size: 18px;
+    }
+
+    .results {
+        grid-template-columns: 1fr;
+    }
+
+    .r-text,
+    .r-text.ar {
+        font-size: 18px;
+    }
+
+    .sym-grid {
+        grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+        gap: 8px;
+    }
+
+    .sym-item {
+        min-height: 52px;
+        font-size: 21px;
+    }
+
+    .download-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .article-callout {
+        display: block;
+    }
+
+    .article-callout strong {
+        display: block;
+        margin-bottom: 4px;
+    }
+}
+
+/* Ad slots (js/ads.js). A no-fill collapses instead of leaving a blank box. */
+.ad-wrap { max-width: 728px; margin: 24px auto; padding: 0 16px; }
+.ad-wrap:has(ins) { min-height: 280px; }
+.article-content .ad-wrap { padding: 0; margin: 24px 0; }
+.ad-wrap:has(ins[data-ad-status="unfilled"]) { display: none; }
+
+</style>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"رموز زخرفة نادرة للنسخ","url":"https://zakhrafa.tech/symbols/","applicationCategory":"UtilitiesApplication","operatingSystem":"Any","inLanguage":"ar","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"زخرفة مزخرف اسماء وحروف عربي انجليزي","item":"https://zakhrafa.tech/"},{"@type":"ListItem","position":2,"name":"رموز زخرفة نادرة للنسخ","item":"https://zakhrafa.tech/symbols/"}]}</script>
   <meta name="google-adsense-account" content="ca-pub-6836739956383572">
@@ -36,7 +985,7 @@
 <body>
 <header class="site-header">
   <div class="hdr">
-    <a href="/" class="brand" aria-label="زخرفة مزخرف اسماء وحروف عربي انجليزي الرئيسية"><img src="/logo.png" width="42" height="42" decoding="async" alt="زخرفة مزخرف اسماء وحروف عربي انجليزي" class="site-logo"><span>زخرفة مزخرف اسماء وحروف عربي انجليزي</span></a>
+    <a href="/" class="brand" aria-label="زخرفة مزخرف اسماء وحروف عربي انجليزي الرئيسية"><img src="/logo.png" fetchpriority="high" width="42" height="42" decoding="async" alt="زخرفة مزخرف اسماء وحروف عربي انجليزي" class="site-logo"><span>زخرفة مزخرف اسماء وحروف عربي انجليزي</span></a>
     <div class="style-count"><span id="sc">---</span></div>
   </div>
 </header>
@@ -109,9 +1058,9 @@
   <p><strong>زخرفة مزخرف اسماء وحروف عربي انجليزي</strong> © 2026 · <a href="/get-app.html">تحميل التطبيقات</a> · <a href="/privacy-policy">سياسة الخصوصية</a> · <a href="/terms.html">الشروط</a> · <a href="/support.html">الدعم</a> · <a href="/sitemap.xml">خريطة الموقع</a></p>
 </footer>
 
-<script src="/js/zakhrafa-engine.js" defer></script>
-<script src="/js/ui.js" defer></script>
+<script src="/js/zakhrafa-engine.js?v=b47dfe6196" defer></script>
+<script src="/js/ui.js?v=1af1ab2c57" defer></script>
 <script>document.addEventListener('DOMContentLoaded',function(){ZakhrafaUI.init({tab:'symbols'});});</script>
-<script src="/js/ads.js" defer></script>
+<script src="/js/ads.js?v=62aaee6857" defer></script>
 </body>
 </html>
