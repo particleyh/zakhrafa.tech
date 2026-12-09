@@ -96,6 +96,7 @@
 
             if (this.status) this.status.textContent = Z.countStyles() + '+ نمط';
             document.querySelectorAll('.nav-item').forEach(btn => {
+                if (!btn.dataset.tab) return; // e.g. the share button
                 btn.addEventListener('click', () => this.switchTab(btn.dataset.tab, btn));
             });
 
@@ -270,13 +271,16 @@
             const head = make('div', 'r-head');
             const label = make('span', 'r-label', res.style);
             const actions = make('div', 'r-actions');
+            const shareImg = make('button', 'share-img-btn', '🖼️ مشاركة كصورة');
+            shareImg.type = 'button';
+            shareImg.setAttribute('aria-label', 'مشاركة كصورة');
             const edit = make('button', 'fav-icon edit-icon', '✎');
             edit.type = 'button';
             edit.setAttribute('aria-label', 'تعديل هذه الزخرفة');
             const fav = make('button', 'fav-icon' + (this.isFavorite(res.text) ? ' active' : ''), '♥');
             fav.type = 'button';
             fav.setAttribute('aria-label', 'إضافة للمفضلة');
-            actions.append(edit, fav);
+            actions.append(shareImg, edit, fav);
             head.append(label, actions);
 
             const isArabic = /[\u0600-\u06FF]/.test(res.text);
@@ -334,6 +338,8 @@
             const textEl = card.querySelector('.r-text');
             const copy = card.querySelector('.btn-copy');
             const edit = card.querySelector('.edit-icon');
+            const shareImg = card.querySelector('.share-img-btn');
+            if (shareImg) shareImg.addEventListener('click', () => this.shareImage(res.text));
             const fav = card.querySelector('.r-actions .fav-icon:not(.edit-icon)');
             if (copy) copy.addEventListener('click', () => this.copy(res.text, copy));
             if (edit) edit.addEventListener('click', () => this.editResult(res.text, res));
@@ -424,10 +430,7 @@
             const cancelBtn = make('button', 'btn-filter edit-cancel', 'إلغاء');
             cancelBtn.type = 'button';
             row.append(copyBtn, cancelBtn);
-            const shareImgBtn = make('button', 'btn-filter edit-share-img', '📤 مشاركة كصورة');
-            shareImgBtn.type = 'button';
-            shareImgBtn.addEventListener('click', () => this.shareImage(field.value));
-            actions.append(applyBtn, row, shareImgBtn);
+            actions.append(applyBtn, row);
             card.append(title, field, actions);
             overlay.appendChild(card);
 

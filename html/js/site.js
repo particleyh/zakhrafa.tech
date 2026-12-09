@@ -106,15 +106,13 @@
     makeShareSheet();
   }
 
-  function addFooterButton() {
-    var footer = document.querySelector('.site-footer');
-    if (!footer || footer.querySelector('.footer-share')) return;
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'footer-share';
-    btn.textContent = '📤 شارك الموقع';
-    btn.addEventListener('click', shareSite);
-    footer.appendChild(btn);
+  function wireNavShare() {
+    var btn = document.getElementById('nav-share');
+    if (!btn) return;
+    btn.addEventListener('click', function (e) {
+      e.preventDefault();
+      shareSite();
+    });
   }
 
   function registerSW() {
@@ -125,7 +123,7 @@
   }
 
   function boot() {
-    addFooterButton();
+    wireNavShare();
     registerSW();
   }
 
