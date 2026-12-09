@@ -24,12 +24,12 @@ function cardHtml(res) {
   return '<article class="r-card" data-cat="' + esc(res.category || '') + '" data-i="' + (res.i || 0) + '">' +
     '<div class="r-head"><span class="r-label">' + esc(res.style) + '</span>' +
     '<div class="r-actions">' +
-    '<button type="button" class="share-img-btn" aria-label="مشاركة كصورة">🖼️ مشاركة كصورة</button>' +
     '<button type="button" class="fav-icon edit-icon" aria-label="تعديل هذه الزخرفة">✎</button>' +
     '<button type="button" class="fav-icon" aria-label="إضافة للمفضلة">♥</button>' +
     '</div></div>' +
     '<div class="r-text' + (ar ? ' ar' : '') + '">' + esc(res.text) + '</div>' +
-    '<button type="button" class="btn-copy">نسخ</button></article>';
+    '<div class="r-foot"><button type="button" class="btn-copy">نسخ</button>' +
+    '<button type="button" class="share-img-btn" aria-label="مشاركة كصورة">🖼️ مشاركة كصورة</button></div></article>';
 }
 
 function filterBarHtml(currentFilter, config) {

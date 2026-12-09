@@ -271,24 +271,26 @@
             const head = make('div', 'r-head');
             const label = make('span', 'r-label', res.style);
             const actions = make('div', 'r-actions');
-            const shareImg = make('button', 'share-img-btn', '🖼️ مشاركة كصورة');
-            shareImg.type = 'button';
-            shareImg.setAttribute('aria-label', 'مشاركة كصورة');
             const edit = make('button', 'fav-icon edit-icon', '✎');
             edit.type = 'button';
             edit.setAttribute('aria-label', 'تعديل هذه الزخرفة');
             const fav = make('button', 'fav-icon' + (this.isFavorite(res.text) ? ' active' : ''), '♥');
             fav.type = 'button';
             fav.setAttribute('aria-label', 'إضافة للمفضلة');
-            actions.append(shareImg, edit, fav);
+            actions.append(edit, fav);
             head.append(label, actions);
 
             const isArabic = /[\u0600-\u06FF]/.test(res.text);
             const text = make('div', 'r-text' + (isArabic ? ' ar' : ''), res.text);
             const copy = make('button', 'btn-copy', 'نسخ');
             copy.type = 'button';
+            const shareImg = make('button', 'share-img-btn', '🖼️ مشاركة كصورة');
+            shareImg.type = 'button';
+            shareImg.setAttribute('aria-label', 'مشاركة كصورة');
+            const foot = make('div', 'r-foot');
+            foot.append(copy, shareImg);
 
-            card.append(head, text, copy);
+            card.append(head, text, foot);
             this.bindCard(card, res);
             return card;
         },

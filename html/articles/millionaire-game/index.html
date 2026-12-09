@@ -260,22 +260,45 @@ h1 {
 
 
 
-/* Per-card "share as image" pill, next to the edit button */
+/* Card footer: نسخ + مشاركة كصورة */
+.r-foot {
+    display: flex;
+    gap: 8px;
+}
+
+.r-foot .btn-copy {
+    flex: 2;
+}
+
 .share-img-btn {
-    height: 34px;
-    padding: 0 10px;
-    border-radius: 999px;
+    flex: 1;
+    min-height: 44px;
+    border-radius: var(--radius);
     border: 1px solid var(--border);
     background: var(--surface-soft);
     color: var(--muted);
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 800;
     white-space: nowrap;
+    padding: 0 8px;
 }
 
 .share-img-btn:hover {
     color: var(--primary-dark);
     border-color: rgba(19, 111, 99, .45);
+    background: var(--surface);
+}
+
+/* Desktop: center the bottom bar instead of stretching it edge to edge */
+@media (min-width: 941px) {
+    .bottom-nav {
+        left: 50%;
+        right: auto;
+        transform: translateX(-50%);
+        width: min(720px, 100%);
+        border-radius: 16px 16px 0 0;
+        box-shadow: 0 -8px 24px rgba(17, 24, 39, .06);
+    }
 }
 
 /* Footer share button */
