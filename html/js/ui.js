@@ -618,7 +618,10 @@
             ctx.fillRect(56, 56, W - 112, H - 112);
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            const maxW = W - 220;
+            // Use the biggest font that still fits the image box (so the
+            // decoration fills most of the card).
+            const maxW = W - 160;
+            const maxH = H - 160;
             const wrap = (fs) => {
                 ctx.font = 'bold ' + fs + 'px system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Arabic", Arial, sans-serif';
                 const words = String(text).split(' ');
@@ -632,15 +635,21 @@
                 if (line) lines.push(line);
                 return lines;
             };
-            let fs = 76, lines = wrap(fs);
-            while (fs > 34 && (lines.length > 5 || lines.some(l => ctx.measureText(l).width > maxW))) {
-                fs -= 4;
-                lines = wrap(fs);
+            let best = null;
+            for (let fs = 240; fs >= 40; fs -= 4) {
+                const lines = wrap(fs);
+                const lineH = fs * 1.35;
+                if (lines.some(l => ctx.measureText(l).width > maxW)) continue;
+                if (lines.length * lineH <= maxH) { best = { fs: fs, lines: lines, lineH: lineH }; break; }
             }
-            const lineH = fs * 1.5;
-            const startY = H / 2 - ((lines.length - 1) * lineH) / 2 - 30;
+            if (!best) {
+                const lines = wrap(40);
+                best = { fs: 40, lines: lines, lineH: 54 };
+            }
+            ctx.font = 'bold ' + best.fs + 'px system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Arabic", Arial, sans-serif';
+            const startY = H / 2 - ((best.lines.length - 1) * best.lineH) / 2;
             ctx.fillStyle = '#fff';
-            lines.forEach((l, i) => ctx.fillText(l, W / 2, startY + i * lineH));
+            best.lines.forEach((l, i) => ctx.fillText(l, W / 2, startY + i * best.lineH));
             c.toBlob((blob) => {
                 if (!blob) return;
                 const file = new File([blob], 'zakhrafa.png', { type: 'image/png' });
