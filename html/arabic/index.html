@@ -418,7 +418,15 @@ input:focus {
     direction: ltr;
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
     font-size: 18px;
-    overflow-wrap: anywhere;
+    /* Break at word boundaries, never mid-word (a mid-word break could push the
+       last Arabic letter onto a clipped line). */
+    overflow-wrap: break-word;
+    word-break: normal;
+    /* Let each decoration decide its own direction from its first strong
+       character: pure Arabic stays RTL, but frames like "𓆩 محمد 𓆪" (which
+       start with an LTR glyph) keep their authored order instead of being
+       mirrored — that reordering was eating the last letter visually. */
+    unicode-bidi: plaintext;
 }
 
 .r-text.ar {
