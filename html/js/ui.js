@@ -117,6 +117,8 @@
 
             const startTab = this.config.tab || 'decorate';
             this.switchTab(startTab, document.querySelector(".nav-item[data-tab='" + startTab + "']"));
+            this.showResumePill();
+            this.updateFavBadge();
         },
 
         switchTab: function(tab, btn) {
@@ -143,6 +145,7 @@
             const filterBar = make('div', 'filter-row');
             const cats = [
                 {id: 'all', label: 'الكل'},
+                {id: 'new', label: '✨ جديد'},
                 {id: 'arabic', label: 'عربي'},
                 {id: 'english', label: 'انجليزي'},
                 {id: 'rare-ar', label: 'نادر عربي'},
@@ -184,14 +187,28 @@
 
             this.generate = () => {
                 this.cancelLazyAppend();
+                const resume = document.getElementById('z-resume');
+                if (resume) resume.remove();
                 const text = this.input.value.trim();
+                try { if (text) localStorage.setItem('z_name', text); } catch (e) {}
                 list.innerHTML = '';
                 if (!text) {
                     list.appendChild(this.emptyState(this.config.emptyIcon, this.config.emptyText));
                     return;
                 }
 
-                const results = Z.generateAll(text, currentFilter, this.config.platform);
+                let results;
+                if (currentFilter === 'new') {
+                    // Weekly rotating selection from the full set — fresh content
+                    // without new URLs (so nothing changes for SEO).
+                    const all = Z.generateAll(text, 'all', this.config.platform);
+                    const take = 24;
+                    const week = Math.floor(Date.now() / 604800000);
+                    const start = all.length > take ? (week * 37) % (all.length - take) : 0;
+                    results = all.slice(start, start + take);
+                } else {
+                    results = Z.generateAll(text, currentFilter, this.config.platform);
+                }
                 if (!results.length) {
                     list.appendChild(this.emptyState('∅', 'مافيه نتايج'));
                     return;
@@ -407,7 +424,10 @@
             const cancelBtn = make('button', 'btn-filter edit-cancel', 'إلغاء');
             cancelBtn.type = 'button';
             row.append(copyBtn, cancelBtn);
-            actions.append(applyBtn, row);
+            const shareImgBtn = make('button', 'btn-filter edit-share-img', '📤 مشاركة كصورة');
+            shareImgBtn.type = 'button';
+            shareImgBtn.addEventListener('click', () => this.shareImage(field.value));
+            actions.append(applyBtn, row, shareImgBtn);
             card.append(title, field, actions);
             overlay.appendChild(card);
 
@@ -550,6 +570,95 @@
                 el.classList.add('active');
             }
             localStorage.setItem('z_favs', JSON.stringify(favs));
+            this.updateFavBadge();
+        },
+
+        updateFavBadge: function() {
+            const btn = document.querySelector('.nav-item[data-tab="fav"]');
+            if (!btn) return;
+            let badge = btn.querySelector('.nav-badge');
+            let count = 0;
+            try { count = JSON.parse(localStorage.getItem('z_favs') || '[]').length; } catch (e) {}
+            if (!count) { if (badge) badge.remove(); return; }
+            if (!badge) { badge = make('span', 'nav-badge'); btn.appendChild(badge); }
+            badge.textContent = count > 99 ? '99+' : String(count);
+        },
+
+        showResumePill: function() {
+            let saved = '';
+            try { saved = (localStorage.getItem('z_name') || '').trim(); } catch (e) {}
+            if (!saved || saved === this.input.value.trim()) return;
+            if (document.getElementById('z-resume')) return;
+            const pill = make('button', 'resume-pill', '↻ زخارف «' + saved + '»');
+            pill.type = 'button';
+            pill.id = 'z-resume';
+            pill.addEventListener('click', () => {
+                this.input.value = saved;
+                pill.remove();
+                if (this.generate) this.generate();
+            });
+            document.body.appendChild(pill);
+        },
+
+        shareImage: function(text) {
+            const W = 1080, H = 1080;
+            const c = document.createElement('canvas');
+            c.width = W; c.height = H;
+            const ctx = c.getContext('2d');
+            if (!ctx) return;
+            const grad = ctx.createLinearGradient(0, 0, W, H);
+            grad.addColorStop(0, '#136f63');
+            grad.addColorStop(1, '#7c3aed');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, W, H);
+            ctx.fillStyle = 'rgba(255,255,255,.10)';
+            ctx.fillRect(56, 56, W - 112, H - 112);
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            const maxW = W - 220;
+            const wrap = (fs) => {
+                ctx.font = 'bold ' + fs + 'px system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Arabic", Arial, sans-serif';
+                const words = String(text).split(' ');
+                const lines = [];
+                let line = '';
+                words.forEach(w => {
+                    const t = line ? line + ' ' + w : w;
+                    if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; }
+                    else line = t;
+                });
+                if (line) lines.push(line);
+                return lines;
+            };
+            let fs = 76, lines = wrap(fs);
+            while (fs > 34 && (lines.length > 5 || lines.some(l => ctx.measureText(l).width > maxW))) {
+                fs -= 4;
+                lines = wrap(fs);
+            }
+            const lineH = fs * 1.5;
+            const startY = H / 2 - ((lines.length - 1) * lineH) / 2 - 30;
+            ctx.fillStyle = '#fff';
+            lines.forEach((l, i) => ctx.fillText(l, W / 2, startY + i * lineH));
+            ctx.font = 'bold 44px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+            ctx.fillStyle = 'rgba(255,255,255,.9)';
+            ctx.fillText('zakhrafa.tech', W / 2, H - 110);
+            ctx.font = '28px system-ui, sans-serif';
+            ctx.fillStyle = 'rgba(255,255,255,.65)';
+            ctx.fillText('منصة زخرفة لزخرفة الأسماء', W / 2, H - 64);
+            c.toBlob((blob) => {
+                if (!blob) return;
+                const file = new File([blob], 'zakhrafa.png', { type: 'image/png' });
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    navigator.share({ files: [file], title: 'زخرفة', text: 'من zakhrafa.tech' }).catch(() => {});
+                    return;
+                }
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = 'zakhrafa.png';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+            }, 'image/png');
         },
 
         copy: function(text, button) {

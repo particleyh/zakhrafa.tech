@@ -15,7 +15,7 @@ execFileSync(process.execPath, [path.join(ROOT, 'scripts/prerender.mjs')], { std
 const css = fs.readFileSync(path.join(ROOT, 'html/css/style.css'), 'utf8');
 if (css.includes('</style')) throw new Error('CSS contains </style> — cannot inline safely');
 
-const jsFiles = ['zakhrafa-engine.js', 'ui.js', 'ads.js'];
+const jsFiles = ['zakhrafa-engine.js', 'ui.js', 'ads.js', 'site.js'];
 const hashes = {};
 for (const f of jsFiles) {
   const buf = fs.readFileSync(path.join(ROOT, 'html/js', f));
@@ -53,6 +53,13 @@ for (const file of htmlFiles(path.join(ROOT, 'html'))) {
 
   // LCP hint for the logo
   h = h.replace(/(<img src="\/logo\.png")(?![^>]*fetchpriority)/, '$1 fetchpriority="high"');
+
+  // site.js (footer share + PWA) on every page
+  if (h.includes('/js/site.js')) {
+    h = h.replace(/src="\/js\/site\.js(?:\?v=[^"]*)?"/, 'src="/js/site.js?v=' + hashes['site.js'] + '"');
+  } else {
+    h = h.replace('</body>', '<script src="/js/site.js?v=' + hashes['site.js'] + '" defer></script>\n</body>');
+  }
 
   if (h !== before) {
     fs.writeFileSync(file, h);

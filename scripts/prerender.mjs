@@ -34,6 +34,7 @@ function cardHtml(res) {
 function filterBarHtml(currentFilter, config) {
   const cats = [
     { id: 'all', label: 'الكل' },
+    { id: 'new', label: '✨ جديد' },
     { id: 'arabic', label: 'عربي' },
     { id: 'english', label: 'انجليزي' },
     { id: 'rare-ar', label: 'نادر عربي' },
