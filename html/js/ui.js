@@ -641,17 +641,11 @@
             const startY = H / 2 - ((lines.length - 1) * lineH) / 2 - 30;
             ctx.fillStyle = '#fff';
             lines.forEach((l, i) => ctx.fillText(l, W / 2, startY + i * lineH));
-            ctx.font = 'bold 44px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
-            ctx.fillStyle = 'rgba(255,255,255,.9)';
-            ctx.fillText('zakhrafa.tech', W / 2, H - 110);
-            ctx.font = '28px system-ui, sans-serif';
-            ctx.fillStyle = 'rgba(255,255,255,.65)';
-            ctx.fillText('منصة زخرفة لزخرفة الأسماء', W / 2, H - 64);
             c.toBlob((blob) => {
                 if (!blob) return;
                 const file = new File([blob], 'zakhrafa.png', { type: 'image/png' });
                 if (navigator.canShare && navigator.canShare({ files: [file] })) {
-                    navigator.share({ files: [file], title: 'زخرفة', text: 'من zakhrafa.tech' }).catch(() => {});
+                    navigator.share({ files: [file], title: 'زخرفة' }).catch(() => {});
                     return;
                 }
                 const a = document.createElement('a');
