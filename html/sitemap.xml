@@ -107,13 +107,13 @@
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://zakhrafa.tech/terms.html</loc>
+    <loc>https://zakhrafa.tech/terms</loc>
     <lastmod>2026-05-26</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://zakhrafa.tech/support.html</loc>
+    <loc>https://zakhrafa.tech/support</loc>
     <lastmod>2026-05-26</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.4</priority>

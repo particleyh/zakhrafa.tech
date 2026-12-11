@@ -92,7 +92,7 @@ for (const file of pages) {
   // Only the first screens are baked in; the rest stream in on first scroll
   // (user-initiated, so it never counts as layout shift).
   const all = Z.generateAll(sample, currentFilter, config.platform || 'none');
-  const results = all.slice(0, 60);
+  const results = all.slice(0, 8);
   const inner = '<!--pre-->' + filterBarHtml(currentFilter, config) +
     '<div class="results" id="decorate-list">' + results.map(cardHtml).join('') + '</div><!--/pre-->';
   html = replaceResultsBlock(html, inner) || html;
