@@ -20,6 +20,23 @@ export default {
       });
     }
 
+    // Permanently removed articles: 410 tells Google to drop them (and their
+    // outbound links) without treating them as a temporary error.
+    let gonePath = url.pathname;
+    try { gonePath = decodeURIComponent(url.pathname); } catch (_) {}
+    const gonePrefixes = [
+      '/articles/al3ab-games',
+      '/articles/chatdardsha',
+      '/articles/millionaire-game',
+      '/articles/رسالة-مجهولة-بزخرفة-الاسم'
+    ];
+    if (gonePrefixes.some((p) => gonePath === p || gonePath.startsWith(p + '/') || gonePath === p + '.html')) {
+      return new Response('410 Gone', {
+        status: 410,
+        headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }
+      });
+    }
+
     if (url.pathname === '/__worker-canary') {
       return new Response('NEW-WORKER-022be9b', {
         headers: { 'Cache-Control': 'no-store' }
