@@ -493,6 +493,10 @@ input:focus {
 }
 
 .r-card {
+    /* All results are in the HTML (for search engines); let the browser skip
+       layout/paint for cards that are off screen so mobile stays fast. */
+    content-visibility: auto;
+    contain-intrinsic-size: auto 130px;
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius);

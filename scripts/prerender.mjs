@@ -89,10 +89,11 @@ for (const file of pages) {
   if (config.filter && config.filter !== 'all') currentFilter = config.filter;
   if (config.platform && config.platform !== 'none') currentFilter = config.platform;
 
-  // Only the first screens are baked in; the rest stream in on first scroll
-  // (user-initiated, so it never counts as layout shift).
-  const all = Z.generateAll(sample, currentFilter, config.platform || 'none');
-  const results = all.slice(0, 8);
+  // Bake EVERY result into the HTML. These decorations are the page's main
+  // content: search engines don't scroll, so anything loaded on scroll is
+  // invisible to them (cutting this to 8 cards in Dec 2026 tanked rankings).
+  // Off-screen cards cost little thanks to content-visibility in style.css.
+  const results = Z.generateAll(sample, currentFilter, config.platform || 'none');
   const inner = '<!--pre-->' + filterBarHtml(currentFilter, config) +
     '<div class="results" id="decorate-list">' + results.map(cardHtml).join('') + '</div><!--/pre-->';
   html = replaceResultsBlock(html, inner) || html;
