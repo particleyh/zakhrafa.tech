@@ -128,11 +128,6 @@ class ZakhrafaKeyboardService : InputMethodService() {
     // Slim rating strip pinned above the keys once a user has typed for 3+ days.
     private var reviewBanner: LinearLayout? = null
 
-    private val repeatHandler = Handler(Looper.getMainLooper())
-    private var deleteRepeater: Runnable? = null
-    private var deleteStartX = 0f
-    private var isSlideDeleting = false
-    private var deleteRepeated = false
     private var editorForcedSymbols = false
     private val extractedTextRequest = ExtractedTextRequest().apply {
         token = 53
@@ -906,56 +901,6 @@ class ZakhrafaKeyboardService : InputMethodService() {
         }
     }
 
-    internal fun attachRepeatingDelete(view: View) {
-        view.setOnTouchListener { _, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    deleteStartX = event.rawX
-                    isSlideDeleting = false
-                    deleteRepeated = false
-                    startDeleteRepeat(360)
-                    true
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    if (!isSlideDeleting && deleteStartX - event.rawX > dp(30)) {
-                        isSlideDeleting = true
-                        deleteRepeater?.let { repeatHandler.removeCallbacks(it) }
-                        startDeleteRepeat(50)
-                    }
-                    true
-                }
-                MotionEvent.ACTION_UP -> {
-                    val shouldClick = !deleteRepeated
-                    stopDeleteRepeat()
-                    if (shouldClick) view.performClick()
-                    true
-                }
-                MotionEvent.ACTION_CANCEL -> {
-                    stopDeleteRepeat()
-                    true
-                }
-                else -> false
-            }
-        }
-    }
-
-    private fun startDeleteRepeat(initialDelay: Long) {
-        deleteRepeater = object : Runnable {
-            override fun run() {
-                deleteRepeated = true
-                deleteOne()
-                repeatHandler.postDelayed(this, 50)
-            }
-        }
-        deleteRepeater?.let { repeatHandler.postDelayed(it, initialDelay) }
-    }
-
-    private fun stopDeleteRepeat() {
-        deleteRepeater?.let { repeatHandler.removeCallbacks(it) }
-        deleteRepeater = null
-        isSlideDeleting = false
-    }
-
     internal fun isWordCharacter(c: Char): Boolean = inputHandler.isWordCharacter(c)
 
     internal fun dp(value: Int): Int {
@@ -1156,8 +1101,7 @@ class ZakhrafaKeyboardService : InputMethodService() {
     }
 
     override fun onDestroy() {
-        stopDeleteRepeat()
-        repeatHandler.removeCallbacksAndMessages(null)
+        keyboardView?.dismissPopups()
         if (::suggestions.isInitialized) suggestions.close()
         if (::clipboardManager.isInitialized) clipboardManager.stop()
         if (instance === this) instance = null
