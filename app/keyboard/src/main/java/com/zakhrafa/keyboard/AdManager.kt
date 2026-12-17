@@ -16,6 +16,9 @@ import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
 import com.google.android.gms.ads.rewarded.RewardItem
 import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.common.GoogleApiAvailability
+import com.google.android.ump.ConsentInformation
+import com.google.android.ump.ConsentRequestParameters
+import com.google.android.ump.UserMessagingPlatform
 
 object AdManager {
 
@@ -37,14 +40,88 @@ object AdManager {
     private fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences("ad_state", Context.MODE_PRIVATE)
 
+    // ─── Consent (Google UMP) ───────────────────────────────────
+    // AdMob requires a certified CMP for EEA/UK/CH users. No ad is requested
+    // and MobileAds is not started until UMP says canRequestAds().
+
+    private var adsStarted = false
+    private var consentGathering = false
+
+    private fun consentInfo(context: Context): ConsentInformation =
+        UserMessagingPlatform.getConsentInformation(context.applicationContext)
+
+    /** True once a previous session (or this one) obtained a usable consent state. */
+    fun canRequestAds(context: Context): Boolean =
+        runCatching { consentInfo(context).canRequestAds() }.getOrDefault(false)
+
+    /**
+     * Refreshes consent status and, when required, shows the consent form.
+     * Must be called from an Activity (the form needs a window). [onReady]
+     * runs on the main thread once ads may be requested; it is not called
+     * when the user is in a region that needs consent and none is usable.
+     */
+    fun gatherConsent(activity: Activity, onReady: () -> Unit) {
+        if (consentGathering) return
+        consentGathering = true
+        val info = consentInfo(activity)
+        var readyFired = false
+        val startIfAllowed = {
+            if (!readyFired && info.canRequestAds()) {
+                initialize(activity)
+                if (adsStarted) {
+                    readyFired = true
+                    onReady()
+                }
+            }
+        }
+        val finish = {
+            consentGathering = false
+            startIfAllowed()
+        }
+        try {
+            info.requestConsentInfoUpdate(
+                activity,
+                ConsentRequestParameters.Builder().build(),
+                {
+                    if (activity.isFinishing || activity.isDestroyed) {
+                        finish()
+                    } else {
+                        UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) { finish() }
+                    }
+                },
+                { finish() } // update failed (e.g. offline): fall back to the last known state
+            )
+        } catch (_: Exception) {
+            finish()
+        }
+        // Consent from an earlier session lets ads start in parallel with the refresh.
+        startIfAllowed()
+    }
+
+    fun isPrivacyOptionsRequired(context: Context): Boolean = runCatching {
+        consentInfo(context).privacyOptionsRequirementStatus ==
+            ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
+    }.getOrDefault(false)
+
+    fun showPrivacyOptions(activity: Activity, onDone: () -> Unit = {}) {
+        runCatching {
+            UserMessagingPlatform.showPrivacyOptionsForm(activity) { onDone() }
+        }.onFailure { onDone() }
+    }
+
+    private fun canLoad(): Boolean = playServicesAvailable && adsStarted
+
     fun initialize(context: Context) {
+        if (adsStarted) return
         try {
             val appContext = context.applicationContext
+            if (!canRequestAds(appContext)) return
             val availability = GoogleApiAvailability.getInstance()
             val resultCode = availability.isGooglePlayServicesAvailable(appContext)
             playServicesAvailable = resultCode == com.google.android.gms.common.ConnectionResult.SUCCESS
             if (playServicesAvailable) {
                 MobileAds.initialize(appContext) {}
+                adsStarted = true
             }
         } catch (_: Exception) {
             playServicesAvailable = false
@@ -74,7 +151,7 @@ object AdManager {
     // ─── Banner ─────────────────────────────────────────────────
 
     fun loadBanner(adView: AdView) {
-        if (!playServicesAvailable) return
+        if (!canLoad()) return
         try {
             adView.loadAd(AdRequest.Builder().build())
         } catch (_: Exception) {}
@@ -83,7 +160,7 @@ object AdManager {
     // ─── Interstitial ───────────────────────────────────────────
 
     fun loadInterstitial(context: Context) {
-        if (!playServicesAvailable) return
+        if (!canLoad()) return
         val appContext = context.applicationContext
         try {
             InterstitialAd.load(appContext, INTERSTITIAL_UNIT_ID, AdRequest.Builder().build(),
@@ -140,7 +217,7 @@ object AdManager {
         }
         if (rewardedAd != null) {
             mainHandler.post { guardedCallback(true) }
-        } else if (!playServicesAvailable) {
+        } else if (!canLoad()) {
             mainHandler.post { guardedCallback(false) }
         } else {
             rewardedAvailabilityCallbacks += guardedCallback
@@ -153,7 +230,7 @@ object AdManager {
     }
 
     private fun loadRewardedInternal(context: Context) {
-        if (!playServicesAvailable || rewardedAd != null || rewardedLoading) return
+        if (!canLoad() || rewardedAd != null || rewardedLoading) return
         rewardedLoading = true
         val appContext = context.applicationContext
         try {
@@ -197,7 +274,7 @@ object AdManager {
     }
 
     private fun scheduleRewardedReload(context: Context) {
-        if (!playServicesAvailable || rewardedReloadScheduled) return
+        if (!canLoad() || rewardedReloadScheduled) return
         rewardedReloadScheduled = true
         mainHandler.postDelayed({
             rewardedReloadScheduled = false

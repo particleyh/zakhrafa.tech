@@ -71,9 +71,13 @@ class SettingsActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        AdManager.initialize(this)
-        AdManager.loadRewarded(this)
-        AdManager.loadInterstitial(this)
+        // Consent first (UMP): ads start only once AdMob may be requested.
+        AdManager.gatherConsent(this) {
+            AdManager.loadRewarded(this)
+            AdManager.loadInterstitial(this)
+            // The privacy-options row depends on the refreshed consent status.
+            if (::content.isInitialized && !isFinishing) render()
+        }
         when (intent?.action) {
             ACTION_UNLOCK_STYLE -> {
                 showStyleUnlock(intent.getStringExtra("style_name").orEmpty())
@@ -925,6 +929,11 @@ class SettingsActivity : ComponentActivity() {
     private fun addStoreSection() {
         content.addView(section("حول التطبيق"))
         content.addView(choice("مشاركة كيبورد مزخرف", false) { shareApp() })
+        if (AdManager.isPrivacyOptionsRequired(this)) {
+            content.addView(choice("خيارات الخصوصية والإعلانات", false) {
+                AdManager.showPrivacyOptions(this) { render() }
+            })
+        }
         content.addView(text("الإصدار ${appVersionName()}  •  زخرفة محفوظة  •  حافظة ذكية  •  حماية حقول كلمات المرور"))
     }
 
