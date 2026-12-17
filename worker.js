@@ -2,6 +2,14 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
+    // One canonical host: www 301s to zakhrafa.tech,
+    // keeping path and query, so Google never sees duplicate copies.
+    if (url.hostname === 'www.zakhrafa.tech') {
+      url.hostname = 'zakhrafa.tech';
+      url.protocol = 'https:';
+      return Response.redirect(url.toString(), 301);
+    }
+
     if (url.pathname === '/api/styles.json') {
       const data = {
         version: 1,
