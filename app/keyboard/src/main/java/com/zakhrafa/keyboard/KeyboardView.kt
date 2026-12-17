@@ -461,7 +461,7 @@ internal class KeyboardView(private val svc: ZakhrafaKeyboardService) : View(svc
             Kind.SPACE -> {
                 val step = ((x - p.downX) / svc.dp(14)).toInt()
                 if (step != p.spaceStep) {
-                    cancelLongPress()
+                    cancelKeyLongPress()
                     svc.moveCursor(step - p.spaceStep)
                     p.spaceStep = step
                     p.spaceMoved = true
@@ -483,7 +483,7 @@ internal class KeyboardView(private val svc: ZakhrafaKeyboardService) : View(svc
                     pressed -= p.key
                     p.key = now
                     pressed += now
-                    cancelLongPress()
+                    cancelKeyLongPress()
                     showPreview(now)
                     if (now.spec.longPress.isNotEmpty()) scheduleLongPress(p, LONG_PRESS_MS)
                     invalidate()
@@ -541,7 +541,7 @@ internal class KeyboardView(private val svc: ZakhrafaKeyboardService) : View(svc
     }
 
     private fun scheduleLongPress(p: Pointer, delay: Long) {
-        cancelLongPress()
+        cancelKeyLongPress()
         longPressRunnable = Runnable {
             if (pointers[p.id] !== p || p.consumed) return@Runnable
             p.longPressed = true
@@ -568,7 +568,7 @@ internal class KeyboardView(private val svc: ZakhrafaKeyboardService) : View(svc
         timer.postDelayed(longPressRunnable!!, delay)
     }
 
-    private fun cancelLongPress() {
+    private fun cancelKeyLongPress() {
         longPressRunnable?.let { timer.removeCallbacks(it) }
         longPressRunnable = null
     }
@@ -602,7 +602,7 @@ internal class KeyboardView(private val svc: ZakhrafaKeyboardService) : View(svc
     }
 
     private fun cancelTimers() {
-        cancelLongPress()
+        cancelKeyLongPress()
         stopDeleteRepeat()
     }
 

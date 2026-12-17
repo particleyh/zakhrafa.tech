@@ -70,12 +70,19 @@ class ZakhrafaKeyboardService : InputMethodService() {
     var lastTextMode = LayoutMode.ARABIC
         internal set
     var englishShifted = false
+        internal set
     var englishCapsLock = false
     private var lastShiftTap = 0L
     private var lastSpaceTap = 0L
     private var spaceAfterWord = false
     private var keyboardView: KeyboardView? = null
-        internal set
+
+    /** While set, key presses type into an in-keyboard field (emoji search) instead of the app. */
+    internal interface TypingRedirect {
+        fun type(text: String)
+        fun delete()
+    }
+    internal var typingRedirect: TypingRedirect? = null
     var symbolPage = 0
         internal set
     var currentWord = ""
@@ -540,6 +547,7 @@ class ZakhrafaKeyboardService : InputMethodService() {
     }
 
     private fun renderKeys() {
+        typingRedirect = null
         keyboardContainer.removeAllViews()
 
         if (mode == LayoutMode.EMOJI) {
@@ -613,7 +621,9 @@ class ZakhrafaKeyboardService : InputMethodService() {
     internal fun onSpaceTap() {
         val now = android.os.SystemClock.uptimeMillis()
         val ic = currentInputConnection
-        if (spaceAfterWord && now - lastSpaceTap < DOUBLE_SPACE_MS && ic != null && !isSensitiveEditor()) {
+        if (typingRedirect == null && spaceAfterWord && now - lastSpaceTap < DOUBLE_SPACE_MS &&
+            ic != null && !isSensitiveEditor()
+        ) {
             // Double-space after a word types a full stop, like mainstream keyboards.
             ic.beginBatchEdit()
             ic.deleteSurroundingText(1, 0)
@@ -652,6 +662,7 @@ class ZakhrafaKeyboardService : InputMethodService() {
     }
 
     internal fun commitKey(raw: String) {
+        typingRedirect?.let { it.type(raw); return }
         if (raw != " ") spaceAfterWord = false
         inputHandler.commitKey(raw)
         if (mode == LayoutMode.ENGLISH && englishShifted && !englishCapsLock &&
@@ -663,7 +674,10 @@ class ZakhrafaKeyboardService : InputMethodService() {
         }
     }
 
-    internal fun deleteOne() = inputHandler.deleteOne()
+    internal fun deleteOne() {
+        typingRedirect?.let { it.delete(); return }
+        inputHandler.deleteOne()
+    }
 
     internal fun enter() = inputHandler.enter()
 

@@ -6,7 +6,6 @@ import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.EditText
 import android.widget.GridLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
@@ -19,8 +18,7 @@ internal class EmojiPicker(
     private var currentCategoryIndex = 0
     private var gridContainer: GridLayout? = null
     private var categoryButtons = mutableListOf<TextView>()
-    private var searchInput: EditText? = null
-    private var isUpdatingSearch = false
+    private var searchQuery = ""
     private var emojiCellSizePx = 0
 
     private companion object {
@@ -28,6 +26,7 @@ internal class EmojiPicker(
     }
 
     fun showEmojiPicker() {
+        svc.typingRedirect = null
         svc.keyboardContainer.removeAllViews()
         categoryButtons.clear()
         emojiCellSizePx = ((svc.resources.displayMetrics.widthPixels - svc.dp(8)) / 7)
@@ -47,27 +46,26 @@ internal class EmojiPicker(
             setPadding(svc.dp(4), 0, svc.dp(4), svc.dp(4))
         }
 
-        searchInput = EditText(svc).apply {
-            hint = "🔍  بحث عن إيموجي..."
+        // A field inside the keyboard window can't receive this keyboard's own typing,
+        // so search opens a compact letter keyboard that types into the query instead.
+        header.addView(TextView(svc).apply {
+            text = "🔍  بحث عن إيموجي"
             textSize = 13f
-            setTextColor(svc.currentTheme.keyTextColor)
-            setHintTextColor(svc.currentTheme.toolbarTextColor)
-            setPadding(svc.dp(10), svc.dp(6), svc.dp(10), svc.dp(6))
+            gravity = Gravity.CENTER_VERTICAL or Gravity.START
+            setTextColor(svc.currentTheme.toolbarTextColor)
+            setPadding(svc.dp(12), 0, svc.dp(12), 0)
             background = GradientDrawable().apply {
                 setColor(svc.currentTheme.surface)
-                cornerRadius = svc.dp(16).toFloat()
+                cornerRadius = svc.dp(18).toFloat()
                 setStroke(svc.dp(1), svc.currentTheme.borderColor)
             }
             layoutParams = LinearLayout.LayoutParams(0, svc.dp(36), 1f)
-            addTextChangedListener(object : android.text.TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-                override fun afterTextChanged(s: android.text.Editable?) {
-                    if (!isUpdatingSearch) filterEmojis(s?.toString().orEmpty())
-                }
-            })
-        }
-        header.addView(searchInput)
+            isClickable = true
+            setOnClickListener {
+                svc.tapFeedback(this)
+                showEmojiSearch()
+            }
+        })
 
         val lettersLabel = if (svc.lastTextMode == ZakhrafaKeyboardService.LayoutMode.ARABIC) "أبجد" else "ABC"
         header.addView(renderer.controlButton(lettersLabel, widthDp = if (lettersLabel == "أبجد") 64 else 52) {
@@ -210,29 +208,139 @@ internal class EmojiPicker(
         }
     }
 
-    private fun filterEmojis(query: String) {
-        if (query.isBlank()) {
-            if (currentCategoryIndex == -1) renderRecentEmojis()
-            else EmojiData.categories.getOrNull(currentCategoryIndex)?.let { addEmojiGrid(it.emojis) }
-            return
-        }
-        val names = EmojiNames.names(svc)
-        val all = EmojiData.categories.flatMap { it.emojis }
-        val needle = query.trim()
-        val filtered = all.filter { emoji ->
-            emoji.contains(needle) || names[emoji]?.contains(needle, ignoreCase = true) == true
-        }
-        // Cap results so a broad query can't inflate hundreds of cells at once.
-        // Glyph-check first so unrenderable matches don't consume the cap.
-        addEmojiGrid(filtered.filter { EmojiData.rendersOnDevice(it) }.take(MAX_SEARCH_RESULTS))
+    private fun clearSearchWithoutFiltering() {
+        searchQuery = ""
     }
 
-    private fun clearSearchWithoutFiltering() {
-        val input = searchInput ?: return
-        if (input.text.isEmpty()) return
-        isUpdatingSearch = true
-        input.setText("")
-        isUpdatingSearch = false
+    private fun searchMatches(query: String): List<String> {
+        val needle = query.trim().lowercase()
+        if (needle.isEmpty()) return EmojiData.getRecent(svc).filter { EmojiData.rendersOnDevice(it) }
+        val names = EmojiNames.names(svc)
+        val all = EmojiData.categories.flatMap { it.emojis }
+        // Names that start with the query first ("cat" → 🐱 before "education").
+        val words = all.filter { emoji ->
+            names[emoji]?.split(' ')?.any { it.startsWith(needle) } == true
+        }
+        val rest = all.filter { emoji ->
+            emoji !in words && names[emoji]?.contains(needle) == true
+        }
+        return (words + rest).filter { EmojiData.rendersOnDevice(it) }.take(MAX_SEARCH_RESULTS)
+    }
+
+    private fun showEmojiSearch() {
+        val theme = svc.currentTheme
+        svc.keyboardContainer.removeAllViews()
+        searchQuery = ""
+
+        val root = LinearLayout(svc).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            setBackgroundColor(theme.background)
+            setPadding(svc.dp(4), svc.dp(4), svc.dp(4), 0)
+        }
+        val field = TextView(svc).apply {
+            textSize = 15f
+            hint = "اكتب بالإنجليزية: heart, cat, smile…"
+            setHintTextColor(theme.toolbarTextColor)
+            setTextColor(theme.keyTextColor)
+            gravity = Gravity.CENTER_VERTICAL or Gravity.START
+            textDirection = View.TEXT_DIRECTION_LTR
+            setSingleLine(true)
+            setPadding(svc.dp(12), 0, svc.dp(12), 0)
+            background = GradientDrawable().apply {
+                setColor(theme.surface)
+                cornerRadius = svc.dp(18).toFloat()
+                setStroke(svc.dp(1), theme.primaryColor)
+            }
+            layoutParams = LinearLayout.LayoutParams(0, svc.dp(38), 1f)
+        }
+        root.addView(LinearLayout(svc).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(svc.dp(4), 0, svc.dp(4), svc.dp(2))
+            addView(field)
+            addView(renderer.controlButton("إلغاء", widthDp = 64) { showEmojiPicker() })
+        })
+
+        val results = LinearLayout(svc).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val resultsScroll = HorizontalScrollView(svc).apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(results)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, svc.dp(50))
+        }
+        root.addView(resultsScroll)
+
+        fun refresh() {
+            field.text = searchQuery
+            results.removeAllViews()
+            val matches = searchMatches(searchQuery)
+            if (matches.isEmpty()) {
+                results.addView(TextView(svc).apply {
+                    text = if (searchQuery.isBlank()) "اكتب للبحث" else "لا توجد نتائج"
+                    textSize = 13f
+                    setTextColor(theme.toolbarTextColor)
+                    setPadding(svc.dp(12), 0, svc.dp(12), 0)
+                })
+            }
+            matches.forEach { emoji ->
+                results.addView(TextView(svc).apply {
+                    text = emoji
+                    textSize = 26f
+                    gravity = Gravity.CENTER
+                    layoutParams = LinearLayout.LayoutParams(svc.dp(48), svc.dp(48))
+                    isClickable = true
+                    setOnClickListener {
+                        svc.tapFeedback(this)
+                        EmojiData.addRecent(svc, emoji)
+                        // Insert into the app, not into the search query.
+                        val redirect = svc.typingRedirect
+                        svc.typingRedirect = null
+                        svc.commitKey(emoji)
+                        svc.typingRedirect = redirect
+                    }
+                })
+            }
+            resultsScroll.scrollTo(0, 0)
+        }
+
+        fun letters(row: String) = row.map { KeyboardLayouts.KeySpec(it.toString()) }
+        val keys = KeyboardView(svc).apply {
+            layoutDirection = PHYSICAL_KEY_ROW_DIRECTION
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            setRows(listOf(
+                letters("qwertyuiop"),
+                letters("asdfghjkl"),
+                letters("zxcvbnm") + KeyboardLayouts.KeySpec("⌫", special = true, weight = 1.5f, action = { svc.deleteOne() }),
+                listOf(
+                    KeyboardLayouts.KeySpec("😊", special = true, weight = 1.5f, action = { showEmojiPicker() }),
+                    KeyboardLayouts.KeySpec("space", " ", special = true, weight = 5f),
+                    KeyboardLayouts.KeySpec("إلغاء", special = true, weight = 1.5f, action = { showEmojiPicker() })
+                )
+            ))
+        }
+        root.addView(keys)
+        svc.keyboardContainer.addView(root)
+
+        svc.typingRedirect = object : ZakhrafaKeyboardService.TypingRedirect {
+            override fun type(text: String) {
+                if (searchQuery.length >= 30) return
+                searchQuery += text
+                refresh()
+            }
+            override fun delete() {
+                if (searchQuery.isEmpty()) return
+                searchQuery = searchQuery.dropLast(1)
+                refresh()
+            }
+        }
+        refresh()
     }
 
     private fun renderRecentEmojis() {
