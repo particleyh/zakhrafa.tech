@@ -59,5 +59,6 @@ dependencies {
     implementation(libs.firebase.crashlytics)
     implementation(libs.play.services.ads)
     implementation(libs.ump)
+    implementation(libs.customview)
     testImplementation(libs.junit)
 }

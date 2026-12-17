@@ -271,11 +271,12 @@ internal class KeyRenderer(private val svc: ZakhrafaKeyboardService) {
     ): TextView {
         return TextView(svc).apply {
             text = label
-            textSize = if (label == "⚙" || label == "🖼" || label == "📋" || label == "😊") 19f else 14f
-            typeface = Typeface.DEFAULT_BOLD
+            textSize = if (label == "⚙" || label == "🖼" || label == "📋" || label == "😊") 18f else 14f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             gravity = Gravity.CENTER
             textDirection = View.TEXT_DIRECTION_FIRST_STRONG
             setSingleLine(true)
+            ellipsize = android.text.TextUtils.TruncateAt.END
             minWidth = 0
             includeFontPadding = false
             isClickable = true
@@ -287,14 +288,15 @@ internal class KeyRenderer(private val svc: ZakhrafaKeyboardService) {
                 else -> label
             }
             setTextColor(svc.currentTheme.toolbarTextColor)
+            // Flat toolbar buttons: no outline at rest, a soft fill when pressed.
             background = StateListDrawable().apply {
                 addState(
                     intArrayOf(android.R.attr.state_pressed),
-                    rounded(svc.currentTheme.primaryColor, svc.dp(9).toFloat(), svc.currentTheme.primaryColor)
+                    rounded(svc.currentTheme.specialKeyBackground, svc.dp(19).toFloat(), svc.currentTheme.specialKeyBackground)
                 )
                 addState(
                     intArrayOf(),
-                    rounded(svc.currentTheme.surface, svc.dp(9).toFloat(), svc.currentTheme.borderColor)
+                    rounded(android.graphics.Color.TRANSPARENT, svc.dp(19).toFloat(), android.graphics.Color.TRANSPARENT)
                 )
             }
             setPadding(svc.dp(10), 0, svc.dp(10), 0)
@@ -318,19 +320,23 @@ internal class KeyRenderer(private val svc: ZakhrafaKeyboardService) {
     ): TextView {
         return TextView(svc).apply {
             text = label
-            textSize = if (primary) 15f else 14f
-            typeface = Typeface.DEFAULT_BOLD
+            textSize = if (primary) 16f else 15f
+            typeface = if (primary) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
             gravity = Gravity.CENTER
             textDirection = View.TEXT_DIRECTION_FIRST_STRONG
             setSingleLine(true)
             isClickable = !passive
             isFocusable = !passive
-            setTextColor(if (primary) svc.currentTheme.background else svc.currentTheme.toolbarTextColor)
-            background = rounded(
-                if (primary) svc.currentTheme.primaryColor else svc.currentTheme.surface,
-                svc.dp(16).toFloat(),
-                if (primary) svc.currentTheme.primaryColor else svc.currentTheme.borderColor
-            )
+            val theme = svc.currentTheme
+            setTextColor(if (primary) theme.primaryColor else theme.keyTextColor)
+            val rest = if (primary) KeyboardView.withAlpha(theme.primaryColor, 0x2E) else android.graphics.Color.TRANSPARENT
+            background = StateListDrawable().apply {
+                addState(
+                    intArrayOf(android.R.attr.state_pressed),
+                    rounded(theme.specialKeyBackground, svc.dp(19).toFloat(), theme.specialKeyBackground)
+                )
+                addState(intArrayOf(), rounded(rest, svc.dp(19).toFloat(), rest))
+            }
             setPadding(svc.dp(14), svc.dp(2), svc.dp(14), svc.dp(2))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,

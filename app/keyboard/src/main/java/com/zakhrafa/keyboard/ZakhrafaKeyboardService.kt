@@ -42,6 +42,8 @@ class ZakhrafaKeyboardService : InputMethodService() {
         const val REVIEW_SNOOZE_FIRST_HIDE_MS = 3L * 24 * 60 * 60 * 1000
         const val REVIEW_SNOOZE_LATER_HIDE_MS = 7L * 24 * 60 * 60 * 1000
         const val MIN_REVIEW_SESSIONS = 10
+        const val DOUBLE_SPACE_MS = 450L
+        const val DOUBLE_TAP_MS = 350L
         const val MAX_REVIEW_PROMPTS = 3
 
         // Live handle so reward unlocks finished in SettingsActivity can apply the
@@ -68,6 +70,11 @@ class ZakhrafaKeyboardService : InputMethodService() {
     var lastTextMode = LayoutMode.ARABIC
         internal set
     var englishShifted = false
+    var englishCapsLock = false
+    private var lastShiftTap = 0L
+    private var lastSpaceTap = 0L
+    private var spaceAfterWord = false
+    private var keyboardView: KeyboardView? = null
         internal set
     var symbolPage = 0
         internal set
@@ -348,6 +355,12 @@ class ZakhrafaKeyboardService : InputMethodService() {
             idleControls.addView(renderer.controlButton("🔒  وضع خاص", widthDp = 128) {})
         } else {
             idleControls.addView(renderer.controlButton("📋", widthDp = 40) { openClipboard() })
+            idleControls.addView(renderer.controlButton("⚙", widthDp = 40) {
+                runCatching {
+                    startActivity(android.content.Intent(this, SettingsActivity::class.java)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            })
             if (activeStyle != null) {
                 idleControls.addView(renderer.controlButton(activeStyleDisplayName(), widthDp = 150) {
                     utilitySheetOpen = true
@@ -565,25 +578,72 @@ class ZakhrafaKeyboardService : InputMethodService() {
                 keyboardPrefs = keyboardPrefs.copy(backgroundUri = "")
             }
         }
-        val shell = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = View.LAYOUT_DIRECTION_LTR
-            setPadding(dp(2), dp(3), dp(2), dp(5))
+        val keys = KeyboardView(this).apply {
+            // Key arrays already describe physical left-to-right positions.
+            layoutDirection = PHYSICAL_KEY_ROW_DIRECTION
+            hasBackgroundImage = frame.backgroundView != null
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            setRows(layouts.keyRows(mode))
         }
-
-        layouts.keyRows(mode).forEach { row ->
-            shell.addView(LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER
-                // Key arrays already describe their physical left-to-right screen
-                // positions. RTL here would mirror the entire Arabic keyboard.
-                layoutDirection = PHYSICAL_KEY_ROW_DIRECTION
-                row.forEach { key -> addView(renderer.keyView(key)) }
-            })
-        }
-
-        frame.addView(shell)
+        keyboardView = keys
+        frame.addView(keys)
         keyboardContainer.addView(frame)
+    }
+
+    /** Re-labels the keys (shift, symbol page) without rebuilding any views. */
+    private fun refreshKeys() {
+        val view = keyboardView
+        if (view != null && view.isAttachedToWindow && mode != LayoutMode.EMOJI) {
+            view.setRows(layouts.keyRows(mode))
+        } else if (::keyboardContainer.isInitialized) {
+            renderKeys()
+        }
+    }
+
+    internal fun spaceBarLabel(): String {
+        val english = mode == LayoutMode.ENGLISH ||
+            (mode != LayoutMode.ARABIC && lastTextMode == LayoutMode.ENGLISH)
+        val language = if (english) "English" else "العربية"
+        return if (activeStyle != null && !isSensitiveEditor()) "✦ $language" else language
+    }
+
+    internal fun onSpaceTap() {
+        val now = android.os.SystemClock.uptimeMillis()
+        val ic = currentInputConnection
+        if (spaceAfterWord && now - lastSpaceTap < DOUBLE_SPACE_MS && ic != null && !isSensitiveEditor()) {
+            // Double-space after a word types a full stop, like mainstream keyboards.
+            ic.beginBatchEdit()
+            ic.deleteSurroundingText(1, 0)
+            ic.commitText(". ", 1)
+            ic.endBatchEdit()
+            spaceAfterWord = false
+            lastSpaceTap = 0L
+            return
+        }
+        val afterWord = currentWord.isNotEmpty()
+        commitKey(" ")
+        spaceAfterWord = afterWord
+        lastSpaceTap = now
+    }
+
+    internal fun onShiftTap() {
+        if (mode != LayoutMode.ENGLISH) return
+        val now = android.os.SystemClock.uptimeMillis()
+        when {
+            englishCapsLock -> { englishCapsLock = false; englishShifted = false }
+            englishShifted && now - lastShiftTap < DOUBLE_TAP_MS -> englishCapsLock = true
+            else -> englishShifted = !englishShifted
+        }
+        lastShiftTap = now
+        refreshKeys()
+    }
+
+    internal fun showInputMethodPicker() {
+        (getSystemService(INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager)
+            ?.let { runCatching { it.showInputMethodPicker() } }
     }
 
     internal fun updateSuggestions() {
@@ -592,12 +652,14 @@ class ZakhrafaKeyboardService : InputMethodService() {
     }
 
     internal fun commitKey(raw: String) {
+        if (raw != " ") spaceAfterWord = false
         inputHandler.commitKey(raw)
-        if (mode == LayoutMode.ENGLISH && englishShifted && raw.length == 1 && raw[0].isLetter()) {
+        if (mode == LayoutMode.ENGLISH && englishShifted && !englishCapsLock &&
+            raw.length == 1 && raw[0].isLetter()
+        ) {
             englishShifted = false
-            // Only key labels change on auto-unshift; a full rebuild here was a
-            // frequent main-thread ANR source while typing English.
-            if (::keyboardContainer.isInitialized && mode == LayoutMode.ENGLISH) renderKeys()
+            // Only key labels change on auto-unshift: one invalidate, no views rebuilt.
+            refreshKeys()
         }
     }
 
@@ -659,20 +721,24 @@ class ZakhrafaKeyboardService : InputMethodService() {
     internal fun toggleEnglishShift() {
         if (mode != LayoutMode.ENGLISH) return
         englishShifted = !englishShifted
-        if (::keyboardContainer.isInitialized) renderKeys()
+        englishCapsLock = false
+        refreshKeys()
     }
 
     internal fun toggleSymbolPage() {
         if (mode != LayoutMode.SYMBOLS) return
         symbolPage = 1 - symbolPage
-        if (::keyboardContainer.isInitialized) renderKeys()
+        refreshKeys()
     }
 
     internal fun switchMode(nextMode: LayoutMode) {
         mode = nextMode
         symbolPage = 0
         if (nextMode == LayoutMode.ARABIC || nextMode == LayoutMode.ENGLISH) lastTextMode = nextMode
-        if (nextMode != LayoutMode.ENGLISH) englishShifted = false
+        if (nextMode != LayoutMode.ENGLISH) {
+            englishShifted = false
+            englishCapsLock = false
+        }
         restoreActiveStyleForMode()
         uiState = uiState.copy(
             mode = nextMode.toCoreMode(),
