@@ -23,6 +23,7 @@ import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -48,6 +49,13 @@ class SettingsActivity : ComponentActivity() {
         const val PLAY_PACKAGE_ID = "com.keyboard.calligraphy"
         const val PLAY_URL = "https://play.google.com/store/apps/details?id=$PLAY_PACKAGE_ID"
 
+        private val PAGE = 0xFFF2F4F7.toInt()
+        private val INK = 0xFF101828.toInt()
+        private val MUTED = 0xFF667085.toInt()
+        private val LINE = 0xFFE4E7EC.toInt()
+        private val ACCENT = 0xFF136F63.toInt()
+        private val ACCENT_SOFT = 0xFFE3F2EE.toInt()
+
         // Set whenever a theme/style is unlocked in a secondary unlock activity so
         // the main settings list re-renders on return instead of showing stale 🔒.
         @Volatile
@@ -62,6 +70,7 @@ class SettingsActivity : ComponentActivity() {
     private var settingsScrollY = 0
     private var lastBottomPad = -1
     private var autoOpenedBackgroundPicker = false
+    private var renderedSetupState = -1
     private val selectionHandler = Handler(Looper.getMainLooper())
     private var selectionCheck: Runnable? = null
     private val rewardHandler = Handler(Looper.getMainLooper())
@@ -115,6 +124,7 @@ class SettingsActivity : ComponentActivity() {
             intent?.action == ACTION_UNLOCK_THEME) {
             return
         }
+        refreshIfSetupChanged()
         waitForKeyboardSelection()
         showSetupTutorialIfNeeded()
     }
@@ -398,85 +408,468 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 
+    // ─── Main screen ────────────────────────────────────────────
+
     private fun render() {
         settingsScrollY = settingsScroll?.scrollY ?: settingsScrollY
         // Keep one activity root. Replacing the window with setContentView on every
         // preference click was the visible white flicker users were seeing.
         val root = rootLayout ?: LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xFFF5F7FB.toInt())
+            setBackgroundColor(PAGE)
             rootLayout = this
             attachInsetsHandling(this)
         }
         root.removeAllViews()
-        val floatingPreview = LinearLayout(this).apply {
+        root.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        renderedSetupState = setupState()
+
+        // Live preview pinned on top so every change below is visible at once.
+        root.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = rounded(0xFFFFFFFF.toInt(), dp(16).toFloat(), 0xFFDDE3EA.toInt())
-            elevation = dp(5).toFloat()
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { setMargins(dp(12), dp(12), dp(12), dp(4)) }
-            addView(LinearLayout(this@SettingsActivity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                addView(title("معاينة مباشرة", 17f).apply {
-                    layoutParams = LinearLayout.LayoutParams(0, dp(34), 1f)
-                })
-                addView(TextView(this@SettingsActivity).apply {
-                    text = "تتحدث فوراً"
-                    textSize = 11f
-                    typeface = Typeface.DEFAULT_BOLD
-                    gravity = Gravity.CENTER
-                    setTextColor(0xFF136F63.toInt())
-                    background = rounded(0xFFE7F4F1.toInt(), dp(999).toFloat(), 0xFFB9DED5.toInt())
-                    setPadding(dp(9), 0, dp(9), 0)
-                })
-            })
+            setBackgroundColor(PAGE)
+            setPadding(dp(14), dp(12), dp(14), dp(8))
             addView(keyboardPreview())
-        }
-        root.addView(floatingPreview)
+        })
 
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(14), dp(20), dp(24))
-            setBackgroundColor(0xFFF5F7FB.toInt())
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(14), dp(6), dp(14), dp(28))
         }
 
-        content.addView(title("إعدادات كيبورد مزخرف", 24f))
-        content.addView(text("اضبط الشكل والكتابة هنا. الزخرفة المختارة تُحفظ تلقائياً، والحافظة الذكية تعرض الروابط للّصق السريع."))
-
-        content.addView(primaryAction("1  تفعيل الكيبورد") {
-            startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
-        })
-        content.addView(primaryAction("2  اختيار الكيبورد") {
-            markWaitingForKeyboardSelection()
-            showInputMethodPicker()
-        })
-
-        addThemeSection()
-        addKeySizeSection()
-        addLabelSizeSection()
-        addBackgroundSection()
-        addSuggestionSection()
-        addToggleSection()
-        addLanguageSection()
-        addStoreSection()
-        addPreview()
+        addHeader()
+        addSetupCard()
+        addAppearanceCard()
+        addSizeCard()
+        addTypingCard()
+        addTryCard()
+        addAboutCard()
 
         val scroll = ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
             addView(content)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                0,
-                1f
-            )
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
         }
         settingsScroll = scroll
         root.addView(scroll)
         if (root.parent == null) setContentView(root)
         scroll.post { scroll.scrollTo(0, settingsScrollY) }
+    }
+
+    private fun setupState(): Int = (if (isKeyboardEnabled()) 1 else 0) + (if (isKeyboardSelected()) 2 else 0)
+
+    /** Re-render when the keyboard was enabled/selected elsewhere (system settings, picker overlay). */
+    private fun refreshIfSetupChanged() {
+        if (!::content.isInitialized || isFinishing) return
+        val action = intent?.action
+        if (action != null && action != Intent.ACTION_MAIN) return
+        if (setupState() != renderedSetupState) render()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) refreshIfSetupChanged()
+    }
+
+    private fun addHeader() {
+        content.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(10), dp(4), dp(14))
+            addView(ImageView(this@SettingsActivity).apply {
+                setImageResource(R.mipmap.ic_launcher)
+                layoutParams = LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(12) }
+            })
+            addView(LinearLayout(this@SettingsActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                addView(label("كيبورد مزخرف", 22f, INK, bold = true))
+                addView(label("اكتب بزخارف عربية وإنجليزية في أي تطبيق", 13f, MUTED))
+            })
+        })
+    }
+
+    private fun addSetupCard() {
+        val enabled = isKeyboardEnabled()
+        val selected = isKeyboardSelected()
+        if (enabled && selected) {
+            content.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(16), dp(14), dp(16), dp(14))
+                background = rounded(ACCENT_SOFT, dp(16).toFloat(), ACCENT_SOFT)
+                layoutParams = cardParams()
+                addView(label("✓  الكيبورد مفعّل وجاهز للكتابة", 15f, ACCENT, bold = true).apply {
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                })
+                addView(label("تبديل", 14f, ACCENT).apply {
+                    setPadding(dp(10), dp(4), dp(10), dp(4))
+                    setOnClickListener { showInputMethodPicker() }
+                })
+            })
+            return
+        }
+        content.addView(card("خطوتان للبدء", "فعّل الكيبورد مرة واحدة ثم اختره للكتابة") {
+            addView(setupStep(1, "تفعيل كيبورد مزخرف", "من إعدادات لوحات المفاتيح", enabled, "تفعيل") {
+                startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+            })
+            addView(divider())
+            addView(setupStep(2, "اختياره ككيبورد الكتابة", "من قائمة لوحات المفاتيح", selected, "اختيار", enabled) {
+                markWaitingForKeyboardSelection()
+                showInputMethodPicker()
+            })
+        })
+    }
+
+    private fun setupStep(
+        number: Int,
+        titleText: String,
+        hint: String,
+        done: Boolean,
+        actionText: String,
+        available: Boolean = true,
+        onClick: () -> Unit
+    ): View = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(0, dp(10), 0, dp(10))
+        addView(TextView(this@SettingsActivity).apply {
+            text = if (done) "✓" else number.toString()
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(if (done) 0xFFFFFFFF.toInt() else ACCENT)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(if (done) ACCENT else ACCENT_SOFT)
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(30), dp(30)).apply { marginEnd = dp(12) }
+        })
+        addView(LinearLayout(this@SettingsActivity).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            addView(label(titleText, 15f, if (done) MUTED else INK, bold = true))
+            addView(label(if (done) "تم ✓" else hint, 12f, MUTED))
+        })
+        if (!done) {
+            addView(pillButton(actionText, filled = available, onClick = onClick))
+        }
+    }
+
+    private fun addAppearanceCard() {
+        content.addView(card("المظهر") {
+            val strip = LinearLayout(this@SettingsActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, dp(4), 0, dp(4))
+            }
+            val current = selectedTheme().name
+            Themes.all.forEach { theme -> strip.addView(themeTile(theme, theme.name == current)) }
+            addView(HorizontalScrollView(this@SettingsActivity).apply {
+                isHorizontalScrollBarEnabled = false
+                overScrollMode = View.OVER_SCROLL_NEVER
+                addView(strip)
+            })
+            addView(label("🔒 الثيمات المقفلة تُفتح بمشاهدة إعلان قصير", 12f, MUTED).apply {
+                setPadding(0, dp(6), 0, dp(10))
+            })
+            addView(divider())
+            val hasImage = !prefs.getString("background_uri", "").isNullOrBlank()
+            addView(LinearLayout(this@SettingsActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(12), 0, dp(2))
+                addView(LinearLayout(this@SettingsActivity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    addView(label("صورة خلفية", 15f, INK, bold = true))
+                    addView(label(if (hasImage) "صورتك تظهر خلف الأزرار" else "ضع صورة من جهازك خلف الأزرار", 12f, MUTED))
+                })
+                if (hasImage) {
+                    addView(pillButton("حذف", filled = false) { clearBackgroundImage() })
+                    addView(View(this@SettingsActivity).apply { layoutParams = LinearLayout.LayoutParams(dp(8), 1) })
+                }
+                addView(pillButton(if (hasImage) "تغيير" else "اختيار", filled = !hasImage) { pickBackgroundImage() })
+            })
+        })
+    }
+
+    private fun themeTile(theme: KeyboardTheme, selected: Boolean): View {
+        val unlocked = !theme.isRewarded || AdManager.isPremiumThemeUnlocked(this, theme.name)
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(dp(88), LinearLayout.LayoutParams.WRAP_CONTENT)
+                .apply { marginEnd = dp(10) }
+            contentDescription = theme.label + if (!unlocked) "، مقفل" else ""
+            // A miniature keyboard in the theme's own colours.
+            addView(LinearLayout(this@SettingsActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(6), dp(7), dp(6), dp(7))
+                background = rounded(theme.background, dp(14).toFloat(), if (selected) ACCENT else LINE).apply {
+                    if (selected) setStroke(dp(3), ACCENT)
+                }
+                layoutParams = LinearLayout.LayoutParams(dp(88), dp(70))
+                repeat(3) { row ->
+                    addView(LinearLayout(this@SettingsActivity).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+                        if (row < 2) {
+                            repeat(4) { addView(miniKey(theme.keyBackground, 1f)) }
+                        } else {
+                            addView(miniKey(theme.specialKeyBackground, 1f))
+                            addView(miniKey(theme.keyBackground, 2.2f))
+                            addView(miniKey(theme.primaryColor, 1f))
+                        }
+                    })
+                }
+            })
+            addView(label(
+                (if (!unlocked) "🔒 " else if (selected) "✓ " else "") + theme.label,
+                12f, if (selected) ACCENT else INK, bold = selected
+            ).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, dp(6), 0, 0)
+            })
+            setOnClickListener {
+                // Re-check at click time: a stale 🔒 must never re-open the ad flow
+                // for a theme that is already unlocked.
+                val nowUnlocked = !theme.isRewarded || AdManager.isPremiumThemeUnlocked(this@SettingsActivity, theme.name)
+                if (nowUnlocked) {
+                    updateString("theme", theme.name)
+                } else {
+                    startActivity(Intent(this@SettingsActivity, SettingsActivity::class.java).apply {
+                        action = ACTION_UNLOCK_THEME
+                        putExtra("theme_name", theme.name)
+                    })
+                }
+            }
+        }
+    }
+
+    private fun miniKey(color: Int, weight: Float) = View(this).apply {
+        background = rounded(color, dp(3).toFloat(), color)
+        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, weight)
+            .apply { setMargins(dp(1), dp(1), dp(1), dp(1)) }
+    }
+
+    private fun addSizeCard() {
+        content.addView(card("الحجم") {
+            addView(fieldLabel("ارتفاع الأزرار"))
+            addView(segmented(listOf("مضغوط" to 42, "متوازن" to 46, "كبير" to 52), prefs.getInt("key_height", 46)) {
+                updateInt("key_height", it)
+            })
+            addView(fieldLabel("حجم الحروف"))
+            addView(segmented(listOf("صغير" to 90, "عادي" to 100, "كبير" to 115), prefs.getInt("label_scale", 100)) {
+                updateInt("label_scale", it)
+            })
+        })
+    }
+
+    private fun addTypingCard() {
+        content.addView(card("الكتابة") {
+            addView(fieldLabel("لغة البداية"))
+            addView(segmented(listOf("عربي" to 0, "English" to 1),
+                if (prefs.getString("default_language", "ar") == "en") 1 else 0) {
+                updateString("default_language", if (it == 1) "en" else "ar")
+            })
+            addView(View(this@SettingsActivity).apply { layoutParams = LinearLayout.LayoutParams(1, dp(8)) })
+            addView(toggleRow("شريط الاقتراحات", "زخارف جاهزة للكلمة أثناء الكتابة", "show_style_suggestions", true))
+            if (prefs.getBoolean("show_style_suggestions", true)) {
+                addView(segmented(listOf("12" to 12, "18" to 18, "24" to 24), prefs.getInt("suggestion_count", 18)) {
+                    updateInt("suggestion_count", it)
+                }.apply { (layoutParams as LinearLayout.LayoutParams).bottomMargin = dp(6) })
+            }
+            addView(divider())
+            addView(toggleRow("صف الأرقام", null, "number_row", true))
+            addView(toggleRow("مسافة عريضة", null, "wide_spacebar", true))
+            addView(divider())
+            addView(toggleRow("اهتزاز عند الضغط", null, "haptic", true))
+            addView(toggleRow("صوت الأزرار", null, "sound", false))
+            addView(toggleRow("تقليل الحركة", null, "reduce_motion", false))
+        })
+    }
+
+    private fun addTryCard() {
+        content.addView(card("جرّب الكيبورد", "اكتب كلمة لترى اقتراحات الزخرفة") {
+            addView(EditText(this@SettingsActivity).apply {
+                hint = "اكتب هنا…"
+                textSize = 17f
+                setSingleLine(false)
+                minLines = 2
+                textDirection = View.TEXT_DIRECTION_FIRST_STRONG
+                gravity = Gravity.START or Gravity.TOP
+                setTextColor(INK)
+                setHintTextColor(0xFF98A2B3.toInt())
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                background = rounded(PAGE, dp(12).toFloat(), LINE)
+                // Keep the test box visible above the keyboard. A one-shot scroll
+                // fired while the IME is still animating lands at the stale
+                // pre-resize offset (and with adjustResize dead on edge-to-edge
+                // targetSdk 36 the window never shrinks at all), so re-reveal on
+                // focus, after the resize, and again once the inset pad lands.
+                setOnFocusChangeListener { _, hasFocus ->
+                    if (hasFocus) {
+                        settingsScroll?.post { revealFocusedInScroll() }
+                        settingsScroll?.postDelayed({ revealFocusedInScroll() }, 150)
+                        settingsScroll?.postDelayed({ revealFocusedInScroll() }, 400)
+                    }
+                }
+            })
+        })
+    }
+
+    private fun addAboutCard() {
+        content.addView(card(null) {
+            addView(linkRow("⭐", "قيّم التطبيق") { openPlayListing() })
+            addView(divider())
+            addView(linkRow("↗", "مشاركة مع الأصدقاء") { shareApp() })
+            if (AdManager.isPrivacyOptionsRequired(this@SettingsActivity)) {
+                addView(divider())
+                addView(linkRow("🛡", "خيارات الخصوصية والإعلانات") {
+                    AdManager.showPrivacyOptions(this@SettingsActivity) { render() }
+                })
+            }
+        })
+        content.addView(label("الإصدار ${appVersionName()}", 12f, MUTED).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(4), 0, 0)
+        })
+    }
+
+    private fun openPlayListing() {
+        val market = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$PLAY_PACKAGE_ID"))
+        if (runCatching { startActivity(market) }.isFailure) {
+            runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PLAY_URL))) }
+        }
+    }
+
+    // ─── Building blocks ────────────────────────────────────────
+
+    private fun cardParams() = LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT
+    ).apply { setMargins(0, 0, 0, dp(12)) }
+
+    private fun card(heading: String?, subtitle: String? = null, build: LinearLayout.() -> Unit): LinearLayout =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(16), dp(if (heading != null) 14 else 4), dp(16), dp(if (heading != null) 14 else 4))
+            background = rounded(0xFFFFFFFF.toInt(), dp(18).toFloat(), LINE)
+            layoutParams = cardParams()
+            if (heading != null) addView(label(heading, 17f, INK, bold = true))
+            if (subtitle != null) addView(label(subtitle, 13f, MUTED).apply { setPadding(0, dp(2), 0, dp(4)) })
+            if (heading != null && subtitle == null) addView(View(this@SettingsActivity).apply {
+                layoutParams = LinearLayout.LayoutParams(1, dp(6))
+            })
+            build()
+        }
+
+    private fun label(value: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
+        text = value
+        textSize = size
+        setTextColor(color)
+        if (bold) typeface = Typeface.DEFAULT_BOLD
+        gravity = Gravity.START
+        textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+    }
+
+    private fun fieldLabel(value: String) = label(value, 13f, MUTED).apply {
+        setPadding(0, dp(10), 0, dp(6))
+    }
+
+    private fun divider() = View(this).apply {
+        setBackgroundColor(LINE)
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1))
+            .apply { setMargins(0, dp(4), 0, dp(4)) }
+    }
+
+    private fun pillButton(value: String, filled: Boolean, onClick: () -> Unit) = TextView(this).apply {
+        text = value
+        textSize = 14f
+        typeface = Typeface.DEFAULT_BOLD
+        gravity = Gravity.CENTER
+        setTextColor(if (filled) 0xFFFFFFFF.toInt() else ACCENT)
+        background = rounded(if (filled) ACCENT else ACCENT_SOFT, dp(20).toFloat(), if (filled) ACCENT else ACCENT_SOFT)
+        setPadding(dp(18), 0, dp(18), 0)
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(38))
+        setOnClickListener { onClick() }
+    }
+
+    /** iOS-style segmented selector; [options] map a label to the stored value. */
+    private fun segmented(options: List<Pair<String, Int>>, current: Int, onPick: (Int) -> Unit) =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(3), dp(3), dp(3), dp(3))
+            background = rounded(PAGE, dp(12).toFloat(), PAGE)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(44))
+            options.forEach { (name, value) ->
+                val active = value == current
+                addView(TextView(this@SettingsActivity).apply {
+                    text = name
+                    textSize = 14f
+                    gravity = Gravity.CENTER
+                    typeface = if (active) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                    setTextColor(if (active) ACCENT else MUTED)
+                    if (active) {
+                        background = rounded(0xFFFFFFFF.toInt(), dp(10).toFloat(), LINE)
+                        elevation = dp(1).toFloat()
+                    }
+                    isSelected = active
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+                    setOnClickListener { if (!active) onPick(value) }
+                })
+            }
+        }
+
+    private fun toggleRow(titleText: String, hint: String?, key: String, default: Boolean): View {
+        val on = prefs.getBoolean(key, default)
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(48)
+            setPadding(0, dp(6), 0, dp(6))
+            contentDescription = titleText + if (on) "، مفعّل" else "، متوقف"
+            addView(LinearLayout(this@SettingsActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                addView(label(titleText, 15f, INK))
+                if (hint != null) addView(label(hint, 12f, MUTED))
+            })
+            // Switch: track + knob.
+            addView(FrameLayout(this@SettingsActivity).apply {
+                setPadding(dp(3), dp(3), dp(3), dp(3))
+                background = rounded(if (on) ACCENT else 0xFFD0D5DD.toInt(), dp(14).toFloat(), if (on) ACCENT else 0xFFD0D5DD.toInt())
+                layoutParams = LinearLayout.LayoutParams(dp(48), dp(28))
+                addView(View(this@SettingsActivity).apply {
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(0xFFFFFFFF.toInt())
+                    }
+                    elevation = dp(1).toFloat()
+                    layoutParams = FrameLayout.LayoutParams(dp(22), dp(22)).apply {
+                        gravity = if (on) Gravity.END else Gravity.START
+                    }
+                })
+            })
+            setOnClickListener { updateBoolean(key, !on) }
+        }
+    }
+
+    private fun linkRow(icon: String, value: String, onClick: () -> Unit) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = dp(52)
+        addView(label(icon, 17f, ACCENT).apply {
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(dp(28), LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(10) }
+        })
+        addView(label(value, 15f, INK).apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        addView(label("‹", 20f, 0xFF98A2B3.toInt()))
+        setOnClickListener { onClick() }
     }
 
     /**
@@ -770,69 +1163,6 @@ class SettingsActivity : ComponentActivity() {
         selectionHandler.postDelayed(selectionCheck!!, 350L)
     }
 
-    private fun addThemeSection() {
-        content.addView(section("المظهر"))
-        Themes.all.forEach { theme ->
-            val unlocked = !theme.isRewarded || AdManager.isPremiumThemeUnlocked(this, theme.name)
-            val current = prefs.getString("theme", Themes.pearl.name) == theme.name && unlocked
-            content.addView(choice(
-                value = if (unlocked) theme.label else "🔒 ${theme.label}  •  إعلان مكافأة",
-                selected = current && unlocked,
-                onClick = {
-                    // Re-check the unlock state at click time: the row was rendered
-                    // earlier and a stale 🔒 must never re-open the paid unlock flow
-                    // for a theme that is already unlocked.
-                    val isNowUnlocked = !theme.isRewarded ||
-                        AdManager.isPremiumThemeUnlocked(this, theme.name)
-                    if (isNowUnlocked) {
-                        updateString("theme", theme.name)
-                    } else {
-                        startActivity(Intent(this, SettingsActivity::class.java).apply {
-                            action = ACTION_UNLOCK_THEME
-                            putExtra("theme_name", theme.name)
-                        })
-                    }
-                }
-            ))
-        }
-    }
-
-    private fun addKeySizeSection() {
-        content.addView(section("حجم الأزرار"))
-        content.addView(choice("مضغوط", prefs.getInt("key_height", 46) == 42) { updateInt("key_height", 42) })
-        content.addView(choice("متوازن", prefs.getInt("key_height", 46) == 46) { updateInt("key_height", 46) })
-        content.addView(choice("كبير", prefs.getInt("key_height", 46) == 52) { updateInt("key_height", 52) })
-    }
-
-    private fun addSuggestionSection() {
-        content.addView(section("عدد الاقتراحات"))
-        content.addView(choice("12 اقتراح", prefs.getInt("suggestion_count", 18) == 12) { updateInt("suggestion_count", 12) })
-        content.addView(choice("18 اقتراح", prefs.getInt("suggestion_count", 18) == 18) { updateInt("suggestion_count", 18) })
-        content.addView(choice("24 اقتراح", prefs.getInt("suggestion_count", 18) == 24) { updateInt("suggestion_count", 24) })
-    }
-
-    private fun addLabelSizeSection() {
-        content.addView(section("حجم حروف الكيبورد"))
-        content.addView(choice("صغير", prefs.getInt("label_scale", 100) == 90) { updateInt("label_scale", 90) })
-        content.addView(choice("عادي", prefs.getInt("label_scale", 100) == 100) { updateInt("label_scale", 100) })
-        content.addView(choice("كبير", prefs.getInt("label_scale", 100) == 115) { updateInt("label_scale", 115) })
-    }
-
-    private fun addBackgroundSection() {
-        val hasImage = !prefs.getString("background_uri", "").isNullOrBlank()
-        content.addView(section("خلفية الكيبورد"))
-        content.addView(choice(
-            value = if (hasImage) "تغيير صورة الخلفية" else "اختيار صورة من الجهاز",
-            selected = hasImage,
-            onClick = { pickBackgroundImage() }
-        ))
-        if (hasImage) {
-            content.addView(choice("حذف صورة الخلفية", false) {
-                clearBackgroundImage()
-            })
-        }
-    }
-
     private fun pickBackgroundImage() {
         val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             Intent(MediaStore.ACTION_PICK_IMAGES).apply {
@@ -886,57 +1216,6 @@ class SettingsActivity : ComponentActivity() {
         render()
     }
 
-    private fun addToggleSection() {
-        content.addView(section("الكتابة"))
-        content.addView(choice(
-            value = "صف الأرقام",
-            selected = prefs.getBoolean("number_row", true),
-            onClick = { updateBoolean("number_row", !prefs.getBoolean("number_row", true)) }
-        ))
-        content.addView(choice(
-            value = "مسافة عريضة",
-            selected = prefs.getBoolean("wide_spacebar", true),
-            onClick = { updateBoolean("wide_spacebar", !prefs.getBoolean("wide_spacebar", true)) }
-        ))
-        content.addView(choice(
-            value = "اهتزاز عند الضغط",
-            selected = prefs.getBoolean("haptic", true),
-            onClick = { updateBoolean("haptic", !prefs.getBoolean("haptic", true)) }
-        ))
-        content.addView(choice(
-            value = "صوت الأزرار",
-            selected = prefs.getBoolean("sound", false),
-            onClick = { updateBoolean("sound", !prefs.getBoolean("sound", false)) }
-        ))
-        content.addView(choice(
-            value = "تقليل الحركة",
-            selected = prefs.getBoolean("reduce_motion", false),
-            onClick = { updateBoolean("reduce_motion", !prefs.getBoolean("reduce_motion", false)) }
-        ))
-        content.addView(choice(
-            value = "شريط الاقتراحات",
-            selected = prefs.getBoolean("show_style_suggestions", true),
-            onClick = { updateBoolean("show_style_suggestions", !prefs.getBoolean("show_style_suggestions", true)) }
-        ))
-    }
-
-    private fun addLanguageSection() {
-        content.addView(section("اللغة الافتراضية"))
-        content.addView(choice("عربي", prefs.getString("default_language", "ar") == "ar") { updateString("default_language", "ar") })
-        content.addView(choice("English", prefs.getString("default_language", "ar") == "en") { updateString("default_language", "en") })
-    }
-
-    private fun addStoreSection() {
-        content.addView(section("حول التطبيق"))
-        content.addView(choice("مشاركة كيبورد مزخرف", false) { shareApp() })
-        if (AdManager.isPrivacyOptionsRequired(this)) {
-            content.addView(choice("خيارات الخصوصية والإعلانات", false) {
-                AdManager.showPrivacyOptions(this) { render() }
-            })
-        }
-        content.addView(text("الإصدار ${appVersionName()}  •  زخرفة محفوظة  •  حافظة ذكية  •  حماية حقول كلمات المرور"))
-    }
-
     private fun appVersionName(): String = runCatching {
         packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
     }.getOrDefault("5.8")
@@ -973,31 +1252,6 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 
-    private fun addPreview() {
-        content.addView(section("تجربة"))
-        content.addView(EditText(this).apply {
-            hint = "اضغط هنا وجرب الاقتراحات..."
-            textSize = 18f
-            setSingleLine(false)
-            minLines = 3
-            gravity = Gravity.END or Gravity.CENTER_VERTICAL
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = rounded(0xFFFFFFFF.toInt(), dp(10).toFloat(), 0xFFDDE3EA.toInt())
-            // Keep the test box visible above the keyboard. A one-shot scroll
-            // fired while the IME is still animating lands at the stale
-            // pre-resize offset (and with adjustResize dead on edge-to-edge
-            // targetSdk 36 the window never shrinks at all), so re-reveal on
-            // focus, after the resize, and again once the inset pad lands.
-            setOnFocusChangeListener { _, hasFocus ->
-                if (hasFocus) {
-                    settingsScroll?.post { revealFocusedInScroll() }
-                    settingsScroll?.postDelayed({ revealFocusedInScroll() }, 150)
-                    settingsScroll?.postDelayed({ revealFocusedInScroll() }, 400)
-                }
-            }
-        })
-    }
-
     private fun keyboardPreview(
         theme: KeyboardTheme = selectedTheme(),
         style: StyleMap? = null,
@@ -1010,7 +1264,11 @@ class SettingsActivity : ComponentActivity() {
         val wideSpacebar = prefs.getBoolean("wide_spacebar", true)
 
         val frame = CroppedBackgroundFrame(this).apply {
-            background = rounded(theme.background, dp(12).toFloat(), theme.borderColor)
+            // Key rows are physical left-to-right; never mirror them in the RTL screen.
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            background = rounded(theme.background, dp(16).toFloat(), theme.background)
+            clipToOutline = true
+            elevation = dp(3).toFloat()
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -1040,30 +1298,29 @@ class SettingsActivity : ComponentActivity() {
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
 
-            addView(LinearLayout(this@SettingsActivity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                setPadding(dp(2), 0, dp(2), dp(5))
-                val samples = if (style != null) {
-                    stylePreviewSamples(style)
-                } else {
-                    listOf(
-                        if (isEnglish) "ℤ𝕒𝕜𝕙𝕣𝕒𝕗𝕒" else "زخہرفہة",
-                        if (isEnglish) "♡ Zakhrafa ♡" else "♡ زخرفة ♡",
-                        if (isEnglish) "꧁Zakhrafa꧂" else "꧁زخرفة꧂"
-                    )
-                }
-                samples.forEachIndexed { index, label ->
-                    addView(previewChip(label, theme, index == 0))
-                }
-            })
-
-            addView(LinearLayout(this@SettingsActivity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                setPadding(dp(2), 0, dp(2), dp(5))
-                addView(previewControl("📋", theme, 0.8f))
-                addView(previewControl("اختيار زخرفة", theme, 3f))
-                addView(previewControl("إلغاء", theme, 1.4f))
-            })
+            if (style != null) {
+                addView(LinearLayout(this@SettingsActivity).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    setPadding(dp(2), 0, dp(2), dp(5))
+                    stylePreviewSamples(style).forEachIndexed { index, label ->
+                        addView(previewChip(label, theme, index == 0))
+                    }
+                })
+            } else {
+                // Same toolbar as the real keyboard: clipboard, settings, decoration.
+                addView(LinearLayout(this@SettingsActivity).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    layoutDirection = View.LAYOUT_DIRECTION_RTL
+                    setPadding(dp(2), 0, dp(2), dp(4))
+                    addView(previewControl("📋", theme, 0.7f))
+                    addView(previewControl("⚙", theme, 0.7f))
+                    addView(previewControl("✦  اختر زخرفة", theme, 2.6f))
+                    addView(View(this@SettingsActivity).apply {
+                        layoutParams = LinearLayout.LayoutParams(0, 1, 2f)
+                    })
+                })
+            }
 
             previewRows(isEnglish, showNumbers, wideSpacebar).forEach { row ->
                 addView(LinearLayout(this@SettingsActivity).apply {
@@ -1144,12 +1401,11 @@ class SettingsActivity : ComponentActivity() {
     private fun previewControl(label: String, theme: KeyboardTheme, weight: Float): TextView {
         return TextView(this).apply {
             text = label
-            textSize = if (label == "⚙" || label == "🖼") 18f else 13f
-            typeface = Typeface.DEFAULT_BOLD
+            textSize = if (label == "⚙" || label == "📋") 15f else 12f
             gravity = Gravity.CENTER
+            setSingleLine(true)
             setTextColor(theme.toolbarTextColor)
-            background = rounded(theme.surface, dp(10).toFloat(), theme.borderColor)
-            layoutParams = LinearLayout.LayoutParams(0, dp(36), weight).apply {
+            layoutParams = LinearLayout.LayoutParams(0, dp(30), weight).apply {
                 setMargins(dp(2), 0, dp(2), 0)
             }
         }
@@ -1164,17 +1420,23 @@ class SettingsActivity : ComponentActivity() {
                 else -> 16f
             }
             textSize = baseSize * (labelScale / 100f)
-            typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             includeFontPadding = false
             val special = label in listOf("123", "🌐", "⌫", "⏎", "مسافة", "space")
-            setTextColor(if (special) theme.toolbarTextColor else theme.keyTextColor)
-            background = rounded(
-                if (special) theme.specialKeyBackground else theme.keyBackground,
-                dp(7).toFloat(),
-                theme.borderColor
-            )
-            layoutParams = LinearLayout.LayoutParams(0, dp((keyHeight * 0.72f).toInt()), if (label == "مسافة" || label == "space") 4.2f else 1f).apply {
+            val enter = label == "⏎"
+            setTextColor(when {
+                enter -> if (KeyboardView.luminance(theme.primaryColor) > 0.6f) 0xFF1B1F24.toInt() else 0xFFFFFFFF.toInt()
+                special -> theme.toolbarTextColor
+                else -> theme.keyTextColor
+            })
+            val fill = when {
+                enter -> theme.primaryColor
+                special -> theme.specialKeyBackground
+                else -> theme.keyBackground
+            }
+            background = rounded(fill, dp(6).toFloat(), fill)
+            elevation = dp(1).toFloat()
+            layoutParams = LinearLayout.LayoutParams(0, dp((keyHeight * 0.66f).toInt()), if (label == "مسافة" || label == "space") 4.2f else 1f).apply {
                 setMargins(dp(1), dp(2), dp(1), dp(2))
             }
         }
@@ -1259,8 +1521,8 @@ class SettingsActivity : ComponentActivity() {
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             setTextColor(textColor)
-            background = rounded(fill, dp(10).toFloat(), border)
-            setPadding(0, dp(13), 0, dp(13))
+            background = rounded(fill, dp(14).toFloat(), border)
+            setPadding(dp(12), dp(14), dp(12), dp(14))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
